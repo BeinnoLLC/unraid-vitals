@@ -179,7 +179,20 @@ Stack (all paths relative to `src/usr/local/emhttp/plugins/unraid-vitals/`):
 | Charts | uPlot (vendored), wrapper `Chart()` at `js/vitals.js:439` | canvas colours come from `--v-*` tokens via `tok()` / `pickColor()` |
 | Icons | FontAwesome 4 glyphs supplied by the Unraid webGui (`fa fa-*`) | the plugin does not load its own icon font |
 
-Screenshots of the real UI: [Vitals dashboard, live Unraid 7.3.2 server](docs/design/01-vitals-dashboard.png) (the repo holds this one real capture; the 3-5 screenshot set is still to be completed).
+Screenshots of the real UI (all real captures of the plugin page, no mock-ups):
+
+1. [Dashboard tab: stat cards and history charts, live Unraid 7.3.2 server](docs/design/01-vitals-dashboard.png)
+2. [Array & Disks tab: stat cards, per-disk temperature tiles, hottest-disks bars, capacity forecast table, SMART empty state](docs/design/02-vitals-array-disks.png)
+3. [Hardware tab: thermal map tiles, system health radar, temperature gauges](docs/design/03-vitals-hardware.png)
+4. [Knowledge tab: search field, severity/category/topic filter chips, finding cards with severity badges](docs/design/04-vitals-knowledge.png)
+5. [Settings tab: scheduled-jobs table with Run now buttons, backups table, warning note](docs/design/05-vitals-settings.png)
+
+Captures 2-5 come from the live plugin on Unraid 7.4.1 with the `black` theme, at a 1152 px CSS
+viewport rendered at 1.25x (1440 px wide PNGs), cropped to the plugin area (Unraid menu bar and
+footer removed). They were taken shortly after a server restart, so the header reads "sampled 51h
+ago" and some panels show their empty states (array stat cards at 0, SMART sector counters).
+Light themes (`white`, `azure`) are not captured yet because switching the server theme was out of
+scope for this change. There is no RTL capture because the plugin is LTR only (see Layout).
 
 Token naming: keys in the front matter are the CSS custom property names without `--`
 (`v-accent` == `--v-accent`). `unraid-*` keys are reference values from the host webGui, not
