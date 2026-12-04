@@ -1151,7 +1151,7 @@ function App() {
             [[60, '1h'], [360, '6h'], [1440, '24h']].map(function (o) {
               return h('button', { key: o[0], class: 'v-seg-btn' + (range === o[0] ? ' on' : ''),
                 onClick: function () { setRange(o[0]); } }, o[1]);
-            })),
+            }))),
           h('div', { class: 'v-iconbar' },
             h('button', { class: 'v-ibtn' + (status === 'busy' ? ' disabled' : ''), title: status === 'busy' ? 'Refreshing…' : 'Refresh now', 'aria-label': status === 'busy' ? 'Refreshing…' : 'Refresh now',
               disabled: status === 'busy', onClick: function () { if (status !== 'busy') load(true); } },
@@ -1161,15 +1161,16 @@ function App() {
               onClick: function () { setDrawerOpen(!drawerOpen); } },
               h('i', { class: 'fa fa-file-text-o', 'aria-hidden': 'true' }))))),
 
-      h('div', { class: 'v-tabs', role: 'tablist', 'aria-label': 'Vitals sections' },
-        TABS.map(function (t) {
-          return h('button', { key: t.id, id: 'v-tab-' + t.id, class: 'v-tab' + (tab === t.id ? ' on' : ''),
-            role: 'tab', 'aria-selected': tab === t.id ? 'true' : 'false', 'aria-controls': 'v-tabpanel',
-            tabindex: tab === t.id ? 0 : -1, 'aria-label': t.label,
-            onClick: function () { setTab(t.id); },
-            onKeyDown: function (e) { onTabKey(e, t.id); } },
-            h('i', { class: 'fa ' + t.icon, 'aria-hidden': 'true' }), h('span', null, t.label));
-        }))),
+      h('div', { class: 'v-tabs-wrap' },
+        h('div', { class: 'v-tabs', role: 'tablist', 'aria-label': 'Vitals sections', tabIndex: -1 },
+          TABS.map(function (t) {
+            return h('button', { key: t.id, id: 'v-tab-' + t.id, class: 'v-tab' + (tab === t.id ? ' on' : ''),
+              role: 'tab', 'aria-selected': tab === t.id ? 'true' : 'false', 'aria-controls': 'v-tabpanel',
+              tabindex: tab === t.id ? 0 : -1, 'aria-label': t.label,
+              onClick: function () { setTab(t.id); },
+              onKeyDown: function (e) { onTabKey(e, t.id); } },
+              h('i', { class: 'fa ' + t.icon, 'aria-hidden': 'true' }), h('span', null, t.label));
+          }))),
 
     h('div', { class: 'v-body', id: 'v-tabpanel', role: 'tabpanel', 'aria-labelledby': 'v-tab-' + tab },
       !d ? h('div', { class: 'v-panel' }, h('div', { class: 'v-empty' }, 'Loading…'))

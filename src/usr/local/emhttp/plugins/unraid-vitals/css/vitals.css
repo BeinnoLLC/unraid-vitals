@@ -849,8 +849,24 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
    just a coloured word, which is what makes a tabbed app feel like an app. */
 
 .vitals .v-tabs {
-  display: flex; gap: 4px; margin-bottom: var(--v-gap); flex-wrap: wrap;
+  display: flex; gap: 4px; margin-bottom: var(--v-gap);
   border-bottom: 1px solid var(--v-border); padding-bottom: 2px;
+  overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--v-border) transparent;
+  -webkit-overflow-scrolling: touch;
+}
+.vitals .v-tabs::-webkit-scrollbar { height: 7px; }
+.vitals .v-tabs::-webkit-scrollbar-thumb { background: var(--v-border); border-radius: var(--v-radius-xs); }
+/* Edge fades signal that the strip pans sideways on narrow screens. */
+.vitals .v-tabs-wrap { position: relative; }
+.vitals .v-tabs-wrap::after {
+  content: ''; position: absolute; right: 0; bottom: 0; width: 34px; height: 100%;
+  pointer-events: none; border-radius: 0 0 0 var(--v-radius-sm);
+  background: linear-gradient(to left, var(--v-surface) 0%, color-mix(in srgb, var(--v-surface) 0%, transparent) 100%);
+}
+.vitals .v-tabs-wrap::before {
+  content: ''; position: absolute; left: 0; bottom: 0; width: 34px; height: 100%;
+  pointer-events: none; border-radius: 0 0 var(--v-radius-sm) 0;
+  background: linear-gradient(to right, var(--v-surface) 0%, color-mix(in srgb, var(--v-surface) 0%, transparent) 100%);
 }
 .vitals .v-tab {
   background: transparent; border: 1px solid transparent; border-bottom: none;
@@ -892,6 +908,11 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
   .vitals .v-span2 { grid-column: span 1; }
   .vitals .v-storage-detail { grid-template-columns: 1fr; }
   .vitals .v-panel { padding: 14px 15px; }
+  /* P22-03: on narrow screens the hero tabs strip becomes its own horizontally
+     scrollable rail with edge fades, instead of wrapping to two rows. */
+  .vitals .v-tabs { flex-wrap: nowrap; padding-bottom: 4px; }
+  .vitals .v-tabs-wrap::before, .vitals .v-tabs-wrap::after { display: block; }
+
   /* Tables never widen the page: the .v-scroll wrapper pans sideways. */
   .vitals .v-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .vitals .v-scroll table { min-width: 520px; }
