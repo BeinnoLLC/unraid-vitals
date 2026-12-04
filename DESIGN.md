@@ -467,8 +467,9 @@ empty copy explains who fills the data ("the background agents populate this as 
 Inline warnings use `.v-warnnote`.
 Dashboard first paint uses `SkeletonDashboard` (`.v-skel-*`) in place of the text loading panel;
 it is aria-hidden and the body carries `aria-busy` + a polite `aria-live` region. A failed first
-load renders the full-opacity `.v-error` panel with an enabled `.v-btn` Retry control that
-survives the busy state (label `Retrying…`) so keyboard focus is not dropped.
+load renders the full-opacity `.v-error` panel with an `.v-btn` Retry control that stays in the
+tab order through the busy state (`aria-disabled` + `Retrying…` label) so keyboard focus is not
+dropped.
 
 ### Dashboard tile (`Vitals.Dashboard.page`)
 5 `vt-cell` numbers + worst finding + link, refreshed every 60s, with a self-contained inline

@@ -163,7 +163,7 @@
      - 3px x5 (inline code chip, v-fan-bar + fill, v-bar + fill) -> xs, +1px —
        on the 5px-tall bars 3px and 4px clamp to the same half-height radius,
        so only the code chip visibly changes.
-     - 10px x5 (v-logo, v-modal, v-card-icon, v-toast, v-therm) -> --v-radius,
+     - 10px x6 (v-logo, v-modal, v-card-icon, v-toast, v-therm, v-skel-badge) -> --v-radius,
        +2px desktop / 0 phone (token is 12px; the phone block at :824 overrides
        it to 10px). Audit target wins; token deliberately NOT retuned.
      - 9px x1 (v-badge, 17px tall) -> --v-radius, 0 — 9px on a 17px-tall badge
@@ -784,10 +784,11 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
 .vitals .v-error {
   font-size: var(--v-fs-sm); padding: 16px 18px; text-align: center;
   display: flex; flex-direction: column; align-items: center; gap: 8px;
-  border: 1px solid var(--v-crit); border-radius: var(--v-radius);
-  background: color-mix(in srgb, var(--v-crit) 8%, transparent);
+  border: 1px solid var(--v-bad); border-radius: var(--v-radius);
+  background: color-mix(in srgb, var(--v-bad) 8%, transparent);
 }
 .vitals .v-error .v-btn { min-width: 96px; }
+.vitals .v-panel .v-error { border: 0; padding: 0; background: none; }
 
 /* Tables -------------------------------------------------------------------
    Hairline rows with a hover tint instead of heavy borders everywhere;
