@@ -1134,6 +1134,39 @@ function App() {
     if (el && el.focus) el.focus();
   };
 
+  var tabsWrapRef = useRef(null);
+  // P161 edge fades: only meaningful when the strip actually overflows and at
+  // the right scroll edge, so measure and drive them from real state instead
+  // of painting them unconditionally.
+  useEffect(function () {
+    var wrap = tabsWrapRef.current;
+    if (!wrap) return;
+    var strip = wrap.querySelector('.v-tabs');
+    if (!strip) return;
+    var raf = null;
+    var measure = function () {
+      raf = null;
+      var overflowing = strip.scrollWidth > strip.clientWidth + 1;
+      var atStart = strip.scrollLeft <= 1;
+      var atEnd = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1;
+      wrap.className = 'v-tabs-wrap' +
+        (overflowing ? ' is-overflowing' : '') +
+        (overflowing && atStart ? ' is-at-start' : '') +
+        (overflowing && atEnd ? ' is-at-end' : '');
+    };
+    var schedule = function () { if (raf == null) raf = requestAnimationFrame(measure); };
+    var onScroll = function () { schedule(); };
+    var onResize = function () { schedule(); };
+    strip.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize);
+    measure();
+    return function () {
+      if (raf != null) cancelAnimationFrame(raf);
+      strip.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+    };
+  }, []);
+
   return h('div', null,
     h('div', { class: 'v-hero' },
       h('div', { class: 'v-hero-row' },
@@ -1161,15 +1194,16 @@ function App() {
               onClick: function () { setDrawerOpen(!drawerOpen); } },
               h('i', { class: 'fa fa-file-text-o', 'aria-hidden': 'true' }))))),
 
-      h('div', { class: 'v-tabs', role: 'tablist', 'aria-label': 'Vitals sections' },
-        TABS.map(function (t) {
-          return h('button', { key: t.id, id: 'v-tab-' + t.id, class: 'v-tab' + (tab === t.id ? ' on' : ''),
-            role: 'tab', 'aria-selected': tab === t.id ? 'true' : 'false', 'aria-controls': 'v-tabpanel',
-            tabindex: tab === t.id ? 0 : -1, 'aria-label': t.label,
-            onClick: function () { setTab(t.id); },
-            onKeyDown: function (e) { onTabKey(e, t.id); } },
-            h('i', { class: 'fa ' + t.icon, 'aria-hidden': 'true' }), h('span', null, t.label));
-        }))),
+      h('div', { class: 'v-tabs-wrap', ref: tabsWrapRef },
+        h('div', { class: 'v-tabs', role: 'tablist', 'aria-label': 'Vitals sections' },
+          TABS.map(function (t) {
+            return h('button', { key: t.id, id: 'v-tab-' + t.id, class: 'v-tab' + (tab === t.id ? ' on' : ''),
+              role: 'tab', 'aria-selected': tab === t.id ? 'true' : 'false', 'aria-controls': 'v-tabpanel',
+              tabindex: tab === t.id ? 0 : -1, 'aria-label': t.label,
+              onClick: function () { setTab(t.id); },
+              onKeyDown: function (e) { onTabKey(e, t.id); } },
+              h('i', { class: 'fa ' + t.icon, 'aria-hidden': 'true' }), h('span', null, t.label));
+          })))),
 
     h('div', { class: 'v-body', id: 'v-tabpanel', role: 'tabpanel', 'aria-labelledby': 'v-tab-' + tab },
       !d ? h('div', { class: 'v-panel' }, h('div', { class: 'v-empty' }, 'Loading…'))
