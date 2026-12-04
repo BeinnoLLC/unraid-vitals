@@ -1026,13 +1026,14 @@ function App() {
   var s8 = useState(false), findingsOpen = s8[0], setFindingsOpen = s8[1];
   var s9 = useState([]), chartEvents = s9[0], setChartEvents = s9[1];
   var s10 = useState(null), settings = s10[0], setSettings = s10[1];
+  var s11 = useState(false), errored = s11[0], setErrored = s11[1];
 
   var load = function (force) {
     setStatus(function (s) { return s === 'loading' ? s : 'busy'; });
     fetch(ENDPOINT + '?action=' + (force ? 'refresh' : 'data'), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
-      .then(function (j) { if (j && j.ok) { setPayload(j); setStatus('ok'); } else setStatus('error'); })
-      .catch(function () { setStatus('error'); });
+      .then(function (j) { if (j && j.ok) { setPayload(j); setErrored(false); setStatus('ok'); } else { setErrored(true); setStatus('error'); } })
+      .catch(function () { setErrored(true); setStatus('error'); });
   };
 
   var loadFindings = function () {
@@ -1171,12 +1172,14 @@ function App() {
             h('i', { class: 'fa ' + t.icon, 'aria-hidden': 'true' }), h('span', null, t.label));
         }))),
 
-    h('div', { class: 'v-body', id: 'v-tabpanel', role: 'tabpanel', 'aria-labelledby': 'v-tab-' + tab },
-      !d ? (status === 'error'
-        ? h('div', { class: 'v-panel' }, h('div', { class: 'v-empty' },
+    h('div', { class: 'v-body', id: 'v-tabpanel', role: 'tabpanel', 'aria-labelledby': 'v-tab-' + tab,
+        'aria-busy': !d ? 'true' : 'false', 'aria-live': 'polite' },
+      !d ? (errored
+        ? h('div', { class: 'v-panel' }, h('div', { class: 'v-error', role: 'alert' },
             h('i', { class: 'fa fa-warning', 'aria-hidden': 'true' }),
             h('span', null, 'Collection error — no data yet.'),
-            h('button', { class: 'v-btn', onClick: function () { if (status !== 'busy') load(true); } },
+            h('button', { class: 'v-btn', disabled: status === 'busy',
+              onClick: function () { if (status !== 'busy') load(true); } },
               status === 'busy' ? 'Retrying…' : 'Retry')))
         : h(SkeletonDashboard))
         : tab === 'dash'   ? h(DashTab,   props)

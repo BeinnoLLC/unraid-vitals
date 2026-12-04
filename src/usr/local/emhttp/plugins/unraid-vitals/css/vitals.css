@@ -779,6 +779,16 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
   display: flex; flex-direction: column; align-items: center; gap: 4px;
 }
 
+/* Error panel (UNRAIDPLUG-164) — full opacity so the Retry control keeps real
+   contrast and focus; the error colour comes from the crit token. */
+.vitals .v-error {
+  font-size: var(--v-fs-sm); padding: 16px 18px; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  border: 1px solid var(--v-crit); border-radius: var(--v-radius);
+  background: color-mix(in srgb, var(--v-crit) 8%, transparent);
+}
+.vitals .v-error .v-btn { min-width: 96px; }
+
 /* Tables -------------------------------------------------------------------
    Hairline rows with a hover tint instead of heavy borders everywhere;
    numeric columns are right-aligned and tabular so figures actually line up. */
@@ -1042,13 +1052,13 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
    panel grid while the first payload loads. Generic shapes only; the pulse
    uses the neutral base so it follows every webGui theme automatically. */
 .vitals .v-skel-line {
-  height: 12px; border-radius: 6px; margin-bottom: 8px;
+  height: 12px; border-radius: var(--v-radius-sm); margin-bottom: 8px;
   background: color-mix(in srgb, var(--v-neutral) 18%, transparent);
   animation: v-skel-pulse 1.4s ease-in-out infinite;
 }
 .vitals .v-skel-line:last-child { margin-bottom: 0; }
 .vitals .v-skel-badge {
-  width: 40px; height: 40px; flex: none; border-radius: 10px;
+  width: 40px; height: 40px; flex: none; border-radius: var(--v-radius);
   background: color-mix(in srgb, var(--v-neutral) 18%, transparent);
   animation: v-skel-pulse 1.4s ease-in-out infinite;
 }
