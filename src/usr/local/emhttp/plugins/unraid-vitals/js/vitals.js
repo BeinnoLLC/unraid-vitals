@@ -1051,6 +1051,12 @@ function App() {
 
   var d = payload && payload.data;
 
+  // P22-07: a sample older than 3x the configured collector INTERVAL means the
+  // collector has stopped making progress — show a banner so the dashboard is
+  // not silently presenting history as live data.
+  var intervalMin = (settings && parseInt(settings.INTERVAL, 10)) || 1;
+  var stale = d && d.time && age(d.time) > 3 * intervalMin * 60;
+
   // Dashboard poll cadence (default 10s) is user-configurable in Settings
   // and comes back on every payload as data.ui_refresh_seconds — re-arm the
   // timer whenever it changes so a saved setting takes effect on the next
@@ -1172,6 +1178,8 @@ function App() {
         }))),
 
     h('div', { class: 'v-body', id: 'v-tabpanel', role: 'tabpanel', 'aria-labelledby': 'v-tab-' + tab },
+      stale ? h('div', { class: 'v-stale-banner', 'aria-live': 'polite' },
+        'Sample is ', Math.round(age(d.time) / 60), ' minutes old — collector is not keeping up.') : null,
       !d ? h('div', { class: 'v-panel' }, h('div', { class: 'v-empty' }, 'Loading…'))
         : tab === 'dash'   ? h(DashTab,   props)
         : tab === 'array'  ? h(ArrayTab,  props)
