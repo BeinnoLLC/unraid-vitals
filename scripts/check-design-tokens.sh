@@ -6,10 +6,10 @@
 # docs/design-audit.md.
 #
 # Usage: scripts/check-design-tokens.sh [plugin_dir]
-#   MAX_HITS=<n>  baseline of tolerated literals (default 17, the count after UV6:
-#                 18 css/tile hits from UV4/UV7/UV14 + withAlpha()'s rgba string
-#                 builder in js). Exit 1 only when hits > MAX_HITS. Lower it as
-#                 literals are migrated to tokens; MAX_HITS=0 makes the check strict.
+#   MAX_HITS=<n>  baseline of tolerated literals (default 17, the count after the
+#                 P22-07 token ratchet: 17 css/js/page hits). Exit 1 only when
+#                 hits > MAX_HITS. Lower it as literals are migrated to tokens;
+#                 MAX_HITS=0 makes the check strict.
 set -euo pipefail
 ROOT="${1:-src/usr/local/emhttp/plugins/unraid-vitals}"
 CSS="$ROOT/css/vitals.css"

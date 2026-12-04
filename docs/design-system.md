@@ -35,7 +35,7 @@ not claim Plane ticket state (Plane is the source of truth for that).
   of the Unraid theme, LTR stance for all hard-coded English strings.
 - Vendor assets (`js/vendor/*`, `css/uPlot.min.css`) are exempt from the token rules.
 - Gates before a PR: `npm run check` (includes `npm run lint:tokens`) and `npm run build`. See
-  `scripts/check-design-tokens.sh` for the current literal baseline (`MAX_HITS=19`).
+  `scripts/check-design-tokens.sh` for the current literal baseline (`MAX_HITS=17`).
 
 ## Colors
 
@@ -342,7 +342,7 @@ These are the root `DESIGN.md` rules, annotated with what the code actually does
 
 1. No hex/`rgb()`/`hsl()` literal and no `font-family` in `css/vitals.css` outside the token block
    (now `:10-188`) and theme overrides (`:193-203`), or in `js/vitals.js` / `*.page`; vendor files
-   are exempt. `scripts/check-design-tokens.sh` is a ratchet (`MAX_HITS=19`, not the stale "170"
+   are exempt. `scripts/check-design-tokens.sh` is a ratchet (`MAX_HITS=17`, not the stale "170"
    quoted in the root spec).
 2. Canvas/SVG colours come from `tok()` / `pickColor()` (`js/vitals.js:118-132`), not a literal
    palette. `SERIES_COLORS` survives only in a CSS comment (`css/vitals.css:65`), but five hardware

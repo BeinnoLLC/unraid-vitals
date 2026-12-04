@@ -780,9 +780,10 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
 }
 
 .vitals .v-stale-banner {
-  font-size: var(--v-fs-sm); color: var(--v-warn-fg); padding: 6px 8px; border-radius: 6px;
+  font-size: var(--v-fs-sm); color: var(--v-warn-fg); padding: 6px 8px; border-radius: var(--v-radius-sm);
   background: color-mix(in srgb, var(--v-warn) 10%, transparent); border: 1px solid color-mix(in srgb, var(--v-warn) 35%, transparent);
 }
+
 /* Tables -------------------------------------------------------------------
    Hairline rows with a hover tint instead of heavy borders everywhere;
    numeric columns are right-aligned and tabular so figures actually line up. */
