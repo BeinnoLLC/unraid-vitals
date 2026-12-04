@@ -990,6 +990,10 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
 .vitals .v-toast-warn { border-left-color: var(--v-bad); }
 .vitals .v-toast-warn > i { color: var(--v-bad); }
 .vitals .v-toast-info > i { color: var(--v-accent); }
+.vitals .v-toast-ok { border-left-color: var(--v-ok); }
+.vitals .v-toast-ok > i { color: var(--v-ok); }
+.vitals .v-toast-error { border-left-color: var(--v-bad); }
+.vitals .v-toast-error > i { color: var(--v-bad); }
 .vitals .v-toast > i { margin-top: 2px; }
 .vitals .v-toast-title { font-weight: 650; font-size: var(--v-fs-md); }
 .vitals .v-toast-msg { font-size: var(--v-fs-sm); color: var(--v-muted); margin-top: 2px;
