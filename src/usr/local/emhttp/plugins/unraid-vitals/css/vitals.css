@@ -393,7 +393,7 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
 /* Rich reports (research / study kind) — render through renderMd() as real
    headings/lists/paragraphs, so this drops the pre-wrap and gives them
    normal prose rhythm instead of the flat finding-note look. */
-.vitals .v-kb-doc-body.v-kb-doc-rich { white-space: normal; font-size: var(--v-fs-md); }
+.vitals .v-kb-doc-body.v-kb-doc-rich { white-space: pre-line; font-size: var(--v-fs-md); }
 .vitals .v-kb-doc-body.v-kb-doc-rich h3,
 .vitals .v-kb-doc-body.v-kb-doc-rich h4,
 .vitals .v-kb-doc-body.v-kb-doc-rich h5 { color: var(--v-fg, inherit); margin: 14px 0 6px; font-size: var(--v-fs-md); opacity: .95; }
@@ -990,6 +990,10 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
 .vitals .v-toast-warn { border-left-color: var(--v-bad); }
 .vitals .v-toast-warn > i { color: var(--v-bad); }
 .vitals .v-toast-info > i { color: var(--v-accent); }
+.vitals .v-toast-ok { border-left-color: var(--v-ok); }
+.vitals .v-toast-ok > i { color: var(--v-ok); }
+.vitals .v-toast-error { border-left-color: var(--v-bad); }
+.vitals .v-toast-error > i { color: var(--v-bad); }
 .vitals .v-toast > i { margin-top: 2px; }
 .vitals .v-toast-title { font-weight: 650; font-size: var(--v-fs-md); }
 .vitals .v-toast-msg { font-size: var(--v-fs-sm); color: var(--v-muted); margin-top: 2px;
