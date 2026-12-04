@@ -1017,7 +1017,14 @@ var TABS = [
 
 function App() {
   var s1 = useState(null), payload = s1[0], setPayload = s1[1];
-  var s2 = useState(360), range = s2[0], setRange = s2[1];
+  // P22-02: restore the last chosen time range before the first render so the
+  // charts never re-draw through a transient default, then persist each change.
+  var s2 = useState(function () {
+    try {
+      var v = parseInt(localStorage.getItem('unraid-vitals.range'), 10);
+      return [60, 360, 1440].indexOf(v) >= 0 ? v : 360;
+    } catch (e) { return 360; }
+  }), range = s2[0], setRange = s2[1];
   var s3 = useState('dash'), tab = s3[0], setTab = s3[1];
   var s4 = useState('loading'), status = s4[0], setStatus = s4[1];
   var s5 = useState(null), daily = s5[0], setDaily = s5[1];
@@ -1084,6 +1091,10 @@ function App() {
       .then(function (j) { setDaily((j && j.daily) || []); })
       .catch(function () { setDaily({ error: true }); });
   }, []);
+
+  useEffect(function () {
+    try { localStorage.setItem('unraid-vitals.range', String(range)); } catch (e) { }
+  }, [range]);
 
   useEffect(function () {
     fetch(ENDPOINT + '?action=settings', { cache: 'no-store' })
