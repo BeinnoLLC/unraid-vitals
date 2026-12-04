@@ -1181,7 +1181,7 @@ function App() {
 
     h('div', { class: 'v-body', id: 'v-tabpanel', role: 'tabpanel', 'aria-labelledby': 'v-tab-' + tab },
       stale ? h('div', { class: 'v-stale-banner', role: 'status' },
-        'Sample is ', ageLabel(d.time), ' — collector is not keeping up.') : null,
+        'Last sample ', ageLabel(d.time), ' — collector is not keeping up.') : null,
       !d ? h('div', { class: 'v-panel' }, h('div', { class: 'v-empty' }, 'Loading…'))
         : tab === 'dash'   ? h(DashTab,   props)
         : tab === 'array'  ? h(ArrayTab,  props)
