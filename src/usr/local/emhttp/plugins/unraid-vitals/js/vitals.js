@@ -1172,7 +1172,13 @@ function App() {
         }))),
 
     h('div', { class: 'v-body', id: 'v-tabpanel', role: 'tabpanel', 'aria-labelledby': 'v-tab-' + tab },
-      !d ? h('div', { class: 'v-panel' }, h('div', { class: 'v-empty' }, 'Loading…'))
+      !d ? (status === 'error'
+        ? h('div', { class: 'v-panel' }, h('div', { class: 'v-empty' },
+            h('i', { class: 'fa fa-warning', 'aria-hidden': 'true' }),
+            h('span', null, 'Collection error — no data yet.'),
+            h('button', { class: 'v-btn', onClick: function () { if (status !== 'busy') load(true); } },
+              status === 'busy' ? 'Retrying…' : 'Retry')))
+        : h(SkeletonDashboard))
         : tab === 'dash'   ? h(DashTab,   props)
         : tab === 'array'  ? h(ArrayTab,  props)
         : tab === 'docker' ? h(DockerTab, props)
@@ -1190,6 +1196,32 @@ function App() {
       'unraid-vitals · samples retained on flash'),
     h(LogDrawer, { open: drawerOpen, onClose: function () { setDrawerOpen(false); } }),
     h(FindingsDrawer, { findings: findings, open: findingsOpen, onClose: function () { setFindingsOpen(false); } }));
+}
+
+/* ----------------------------------------------- loading skeleton (U164) */
+
+/* Placeholder that mirrors the dashboard's 8 stat cards + panel grid while
+   the first payload loads. Purely structural: no data, no text, marked
+   aria-hidden so screen readers only announce the surrounding status. */
+function SkeletonDashboard() {
+  var i, cards = [], panels = [];
+  for (i = 0; i < 8; i++) {
+    cards.push(h('div', { key: 'c' + i, class: 'v-card v-skel-card', 'aria-hidden': 'true' },
+      h('div', { class: 'v-skel-badge' }),
+      h('div', { class: 'v-skel-lines' },
+        h('div', { class: 'v-skel-line w45' }),
+        h('div', { class: 'v-skel-line w70' }))));
+  }
+  for (i = 0; i < 4; i++) {
+    panels.push(h('div', { key: 'p' + i, class: 'v-panel v-skel-panel', 'aria-hidden': 'true' },
+      h('div', { class: 'v-skel-line w30 v-skel-title' }),
+      h('div', { class: 'v-skel-line w90' }),
+      h('div', { class: 'v-skel-line w75' }),
+      h('div', { class: 'v-skel-line w60' })));
+  }
+  return h('div', null,
+    h('div', { class: 'v-cards v-cards-4' }, cards),
+    h('div', { class: 'v-grid' }, panels));
 }
 
 /* ------------------------------------------------------------ log drawer */
