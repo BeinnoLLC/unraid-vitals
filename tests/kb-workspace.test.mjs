@@ -103,10 +103,13 @@ test('KbWorkspace act() attaches the CSRF token to every POST', () => {
   assert.notEqual(actAt, -1, 'KbWorkspace act() disappeared');
   const act = workspace.slice(actAt, workspace.indexOf('var LESSON_KINDS', actAt));
   assert.match(act,
-    /new URLSearchParams\(merge\(body, \{ csrf_token: window\.__V_CSRF__ \|\| '' \}\)\)/,
+    /p\.set\('csrf_token', window\.__V_CSRF__ \|\| ''\)/,
     'copy the body and add csrf_token, as useAction().run() does');
-  assert.doesNotMatch(act, /new URLSearchParams\(body\)/,
-    'the unmodified body would drop the token');
+  assert.match(act,
+    /headers: vCsrfHeaders\(\)/,
+    'send the plugin CSRF channel header on state-mutating POSTs');
+  assert.doesNotMatch(act, /new URLSearchParams\(merge\(/,
+    'legacy merge() shape is replaced by URLSearchParams + vCsrfHeaders()');
 });
 
 test('failed KB fetches surface an error or reset the empty state', () => {
