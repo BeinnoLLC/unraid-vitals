@@ -73,6 +73,19 @@ per sensor rather than one global temperature setting, so legitimately
 hot-running sensors don't false-alarm. Fan-stall detection only fires for
 fans previously seen spinning (unused headers stay silent).
 
+## Health endpoint
+
+`GET /plugins/unraid-vitals/include/health.php` (or `ajax.php?action=health`) returns HTTP 200, `Cache-Control: no-store`:
+
+```json
+{"status":"ok","service":"unraid-vitals-prod","version":"2026.12.05"}
+```
+
+- `version` is the release version stamped into the payload at build time (`VERSION` file); a source checkout reports `0.0.0-dev`.
+- `service` env: `VITALS_ENV`, else `APP_ENV`, when set; otherwise `prod` when installed under `/usr/local/emhttp`, `dev` from a source checkout.
+- It touches no DB, collector or secrets.
+- **Auth limitation:** Unraid's webGui requires a logged-in session for everything under `/plugins`, so this is not public/no-auth. Making it so would need an Unraid auth-whitelist or nginx change, which this plugin does not make.
+
 ## Everything is local
 
 Collected every minute by a PHP collector reading Unraid's own state files

@@ -2,12 +2,20 @@
 /**
  * unraid-vitals — AJAX endpoint for the UI.
  *
+ *   ?action=health         {status,service,version}, standalone (include/health.php)
  *   ?action=data          latest snapshot + ring (default)
  *   ?action=refresh        force a new sample, then return it
  *   ?action=daily           daily aggregates from the flash rollups
  *   ?action=settings        GET current vitals.cfg + collector status
  *   ?action=save_settings   POST new vitals.cfg values (CSRF-checked), reapply cron/start-page
  */
+
+// health first, standalone: no store/DB/collector is loaded for it.
+if (($_GET['action'] ?? '') === 'health') {
+  require_once __DIR__ . '/health.php';
+  v_health_respond();
+  exit;
+}
 
 require_once __DIR__ . '/csrf.php';
 require_once __DIR__ . '/store.php';
