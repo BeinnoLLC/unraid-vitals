@@ -181,7 +181,7 @@ Stack (all paths relative to `src/usr/local/emhttp/plugins/unraid-vitals/`):
 
 Screenshots of the real UI (all real captures of the plugin page, no mock-ups):
 
-1. [Dashboard tab: stat cards and history charts, live Unraid 7.3.2 server](docs/design/01-vitals-dashboard.png)
+1. [Dashboard tab: stat cards and history charts, live Unraid 7.3.2 server](assets/screenshot-dashboard.png)
 2. [Array & Disks tab: stat cards, per-disk temperature tiles, hottest-disks bars, capacity forecast table, SMART empty state](docs/design/02-vitals-array-disks.png)
 3. [Hardware tab: thermal map tiles, system health radar, temperature gauges](docs/design/03-vitals-hardware.png)
 4. [Knowledge tab: search field, severity/category/topic filter chips, finding cards with severity badges](docs/design/04-vitals-knowledge.png)
@@ -600,9 +600,9 @@ Contrast, computed with WCAG 2.x relative luminance against each theme's `--back
 | #1a1a1a on #f59e0b (warning badge, high chip on) | any (filled surface) | 8.10 | 4.5 | pass |
 | #1a1a1a on `--v-ok-fg` #4ade80 (low chip on) | any (filled surface) | 9.99 | 4.5 | pass |
 
-Themes are Unraid webGui themes (`black`, `white`, `azure`, `gray`); the plugin has no light/dark pair of its own. The second block of rows is theme-independent: those pairs are filled surfaces, so they hold on every theme. Failures are real and tracked, not smoothed over: inherited body text on azure/gray is Unraid's own host issue; `--v-ok-fg`, `--v-warn-fg`, `--v-bad-fg`, `--v-accent-fg`, `--v-bad` text and the raw `#f59e0b` warn text fail on the two light themes; `.muted` (.55), `.v-foot` (.45) and `.v-sub`/`.v-tab` (.62) opacity text fail on the light themes (`.v-foot` on all four); `--v-border` is a UI part below 3:1 on every theme; the tile `#666`/`#888` labels each fail on one side. White on `--v-accent` is 4.47:1, 0.03 under AA; white on `--v-bad` 3.76:1 at 10.5px bold; white on `#4f9cf9` 2.82:1; white on `--v-bad-fg` 2.77:1.
+Themes are Unraid webGui themes (`black`, `white`, `azure`, `gray`); the plugin has no light/dark pair of its own. The second block of rows is theme-independent: those pairs are filled surfaces, so they hold on every theme. Failures are real and tracked, not smoothed over: inherited body text on azure/gray is Unraid's own host issue; `--v-ok-fg`, `--v-warn-fg`, `--v-bad-fg`, `--v-accent-fg`, `--v-bad` text and the raw `#f59e0b` warn text fail on the two light themes (base token values; UV3 overrides mitigate - see Theme inheritance, verify on device); `.muted` (.55), `.v-foot` (.45) and `.v-sub`/`.v-tab` (.62) opacity text fail on the light themes (`.v-foot` on all four); `--v-border` is a UI part below 3:1 on every theme; the tile `#666`/`#888` labels each fail on one side. White on `--v-accent` is 4.47:1, 0.03 under AA; white on `--v-bad` 3.76:1 at 10.5px bold; white on `#4f9cf9` 2.82:1; white on `--v-bad-fg` 2.77:1.
 
-**Lint-gate:** `npx -y @google/design.md lint DESIGN.md` on this commit reports 0 errors, 24 warnings (18 `orphaned-tokens` for host-theme and chart colours used only in prose, plus the `missing-primary` and `contrast-ratio` findings listed above) and 1 info.
+**Lint-gate:** `npx -y @google/design.md lint DESIGN.md` on this commit reports 0 errors, 24 warnings and 1 info. Which of those warnings are real failures versus linter artifacts is broken down under Known mismatches below.
 
 Verified rendering (static harness of the real `vitals.css` with each theme's `--background-color`
 and `--text-color` set on the page, headless Chrome 157, 2026-11-14, after UV1/UV2): `.v-modal`,
