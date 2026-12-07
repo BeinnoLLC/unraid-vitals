@@ -845,12 +845,12 @@ function useAction() {
       .then(function (r) { return r.json(); })
       .then(function (j) {
         setBusy(function (b) { var n = merge(b, {}); delete n[target]; return n; });
-        if (!j || !j.ok) window.alert('Action failed: ' + ((j && j.error) || 'unknown error'));
+        if (!j || !j.ok) ToastBus.push({ kind: 'error', icon: 'fa-exclamation-triangle', title: 'Action failed', body: (j && j.error) || 'unknown error', ttl: 6000 });
         if (opts.onDone) opts.onDone(j);
       })
       .catch(function (e) {
         setBusy(function (b) { var n = merge(b, {}); delete n[target]; return n; });
-        window.alert('Action failed: ' + e.message);
+        ToastBus.push({ kind: 'error', icon: 'fa-exclamation-triangle', title: 'Action failed', body: e.message, ttl: 6000 });
       });
   };
   return [busy, run];
@@ -1980,8 +1980,8 @@ function SysTab(P) {
       .then(function (r) { return r.json(); })
       .then(function (j) {
         setDiagBusy('idle');
-        if (j && j.ok) window.alert('Diagnostics bundle created: ' + j.bundle + '\n(attach this file to your support post)');
-        else window.alert((j && j.error) || 'bundle failed');
+        if (j && j.ok) ToastBus.push({ kind: 'ok', icon: 'fa-file-archive-o', title: 'Diagnostics bundle created', body: j.bundle + '\n(attach this file to your support post)', ttl: 12000 });
+        else ToastBus.push({ kind: 'error', icon: 'fa-exclamation-triangle', title: 'Bundle failed', body: (j && j.error) || 'bundle failed', ttl: 6000 });
       })
       .catch(function () { setDiagBusy('idle'); });
   };

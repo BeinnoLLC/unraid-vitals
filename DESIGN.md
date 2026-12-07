@@ -442,7 +442,7 @@ monospace 11.5px. The findings variant switches to normal type through `:has(.v-
 Background `var(--v-surface)` (`:478`), like the modal (UV1, fixed). Same dialog gaps as the
 modal: no Escape, focus trap or `role="dialog"` (UV8).
 
-### Toasts (`ToastStack()` :2739, `.v-toast*` :982-995)
+### Toasts (`ToastStack()` :2739, `.v-toast*` :982-1000)
 Bottom-right stack, z 1000, 3px left border by kind (`-success` ok, `-warn` bad, `-info` accent),
 whole card clickable. The background is the opaque `--v-surface` (`:985`; UV2, fixed), like the
 chart `⋮` popover (`.v-chart-menu`, `:753`). The toast is not announced: no
