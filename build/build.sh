@@ -30,14 +30,13 @@ PKGNAME="${NAME}-${VERSION}-${ARCH}-${BUILD}"
 DIST="${VITALS_DIST_DIR:-$ROOT/dist}"   # override only for tests
 
 # DIST feeds an rm -rf; only allow the default dist/ or somewhere under TMPDIR.
-case "$DIST" in
-  "$ROOT/dist"|"${TMPDIR:-/tmp}"/*|"/tmp"/*) ;;
-  *)
-    echo "refusing unsafe VITALS_DIST_DIR=$DIST" >&2
-    echo "  must be '$ROOT/dist' or inside \"${TMPDIR:-/tmp}\"" >&2
-    exit 1
-    ;;
+TMP="${TMPDIR:-/tmp}"; TMP="${TMP%/}"
+DIST_C=$(realpath -m -- "$DIST"); ROOT_DIST_C=$(realpath -m -- "$ROOT/dist"); TMP_C=$(realpath -m -- "$TMP")
+case "$DIST_C" in
+  "$ROOT_DIST_C"|"$TMP_C"/*) ;;
+  *) echo "refusing unsafe VITALS_DIST_DIR=$DIST" >&2; exit 1 ;;
 esac
+[ "$DIST_C" != "$TMP_C" ] || { echo "refusing unsafe VITALS_DIST_DIR=$DIST" >&2; exit 1; }
 
 rm -rf "$DIST"
 mkdir -p "$DIST"

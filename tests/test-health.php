@@ -68,6 +68,7 @@ foreach (['/health.php' => 'direct', '/ajax.php?action=health' => 'ajax'] as $pa
   ok("$lbl HTTP 200", strpos($hd, ' 200 ') !== false);
   ok("$lbl no-store header", stripos($hd, 'Cache-Control: no-store') !== false);
   ok("$lbl json content-type", stripos($hd, 'Content-Type: application/json') !== false);
+  ok("$lbl nosniff header", stripos($hd, 'X-Content-Type-Options: nosniff') !== false);
   ok("$lbl exact keys", is_array($jj) && array_keys($jj) === ['status', 'service', 'version']);
 }
 shell_exec("kill $pid 2>/dev/null");
