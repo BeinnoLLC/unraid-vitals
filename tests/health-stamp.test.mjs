@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +20,6 @@ test('build.sh stamps VERSION into the payload only', () => {
     assert.ok(txz, 'txz built');
     const out = execFileSync('tar', ['-xJOf', join(dist, txz), 'usr/local/emhttp/plugins/unraid-vitals/VERSION'], { encoding: 'utf8' });
     assert.equal(out.trim(), '2099.01.02-stamp');
-    assert.throws(() => execFileSync('test', ['-e', join(ROOT, 'src/usr/local/emhttp/plugins/unraid-vitals/VERSION')]), 'source tree stays unstamped');
+    assert.equal(existsSync(join(ROOT, 'src/usr/local/emhttp/plugins/unraid-vitals/VERSION')), false, 'source tree stays unstamped');
   } finally { rmSync(dist, { recursive: true, force: true }); }
 });

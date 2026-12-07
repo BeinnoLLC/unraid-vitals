@@ -84,6 +84,7 @@ fans previously seen spinning (unused headers stay silent).
 - `version` is the release version stamped into the payload at build time (`VERSION` file); a source checkout reports `0.0.0-dev`.
 - `service` env: `VITALS_ENV`, else `APP_ENV`, when set; otherwise `prod` when installed under `/usr/local/emhttp`, `dev` from a source checkout.
 - It touches no DB, collector or secrets.
+- This is a **liveness** probe, not readiness: it returns `ok` regardless of collector or DB state.
 - **Auth limitation:** Unraid's webGui requires a logged-in session for everything under `/plugins`, so this is not public/no-auth. Making it so would need an Unraid auth-whitelist or nginx change, which this plugin does not make.
 
 ## Everything is local
