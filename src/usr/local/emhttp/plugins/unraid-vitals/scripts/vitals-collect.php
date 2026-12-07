@@ -9,13 +9,15 @@
  */
 
 require_once __DIR__ . '/../include/store.php';
+require_once __DIR__ . '/../include/schedule_registry.php';
 
 $slim = in_array('--slim', $argv ?? [], true);
 
 // Overlap guard (P18-08): a slow docker stats or SMART read must not stack
-// runs. flock -n on the collector lock; second-instance exits 0 silently so
+// runs. flock -n on the collector lock (one path source of truth — see
+// v_job_lock_path, UNRAIDPLUG-227); second-instance exits 0 silently so
 // cron behavior (no error mail) is preserved.
-$lockFp = fopen('/var/tmp/unraid-vitals/collector-run.lock', 'c');
+$lockFp = fopen(v_job_lock_path('collector'), 'c');
 if ($lockFp && !flock($lockFp, LOCK_EX | LOCK_NB)) {
   if (!in_array('--quiet', $argv ?? [], true)) fwrite(STDERR, "vitals: previous run still in progress — skipping\n");
   exit(0);
