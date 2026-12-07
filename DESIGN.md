@@ -160,6 +160,8 @@ components:
 
 ## Overview
 
+Shared Beinno basics (logo use, promo videos in English and Egyptian Arabic) apply as written in the `beinno-design-system` skill; this app supplies no logo file (the header mark is the FontAwesome `fa-heartbeat` glyph) and has no promo videos yet.
+
 unraid-vitals is an Unraid OS plugin for home-lab and small-server owners: a "Vitals" top-nav
 tab (`Vitals.page`, `Menu="Tasks:65"`) with a 12-tab monitoring app (Dashboard, Array & Disks,
 Docker, Network, System, Shares, Hardware, Power, Knowledge, Research, Cleanup, Settings), plus a
@@ -176,6 +178,21 @@ Stack (all paths relative to `src/usr/local/emhttp/plugins/unraid-vitals/`):
 | Dashboard tile | `Vitals.Dashboard.page` | self-contained: own inline `<style>` (`vt-*` classes) and vanilla JS. It does not load vitals.css. |
 | Charts | uPlot (vendored), wrapper `Chart()` at `js/vitals.js:439` | canvas colours come from `--v-*` tokens via `tok()` / `pickColor()` |
 | Icons | FontAwesome 4 glyphs supplied by the Unraid webGui (`fa fa-*`) | the plugin does not load its own icon font |
+
+Screenshots of the real UI (all real captures of the plugin page, no mock-ups):
+
+1. [Dashboard tab: stat cards and history charts, live Unraid 7.3.2 server](docs/design/01-vitals-dashboard.png)
+2. [Array & Disks tab: stat cards, per-disk temperature tiles, hottest-disks bars, capacity forecast table, SMART empty state](docs/design/02-vitals-array-disks.png)
+3. [Hardware tab: thermal map tiles, system health radar, temperature gauges](docs/design/03-vitals-hardware.png)
+4. [Knowledge tab: search field, severity/category/topic filter chips, finding cards with severity badges](docs/design/04-vitals-knowledge.png)
+5. [Settings tab: scheduled-jobs table with Run now buttons, backups table, warning note](docs/design/05-vitals-settings.png)
+
+Captures 2-5 come from the live plugin on Unraid 7.4.1 with the `black` theme, at a 1152 px CSS
+viewport rendered at 1.25x (1440 px wide PNGs), cropped to the plugin area (Unraid menu bar and
+footer removed). They were taken shortly after a server restart, so the header reads "sampled 51h
+ago" and some panels show their empty states (array stat cards at 0, SMART sector counters).
+Light themes (`white`, `azure`) are not captured yet because switching the server theme was out of
+scope for this change. There is no RTL capture because the plugin is LTR only (see Layout).
 
 Token naming: keys in the front matter are the CSS custom property names without `--`
 (`v-accent` == `--v-accent`). `unraid-*` keys are reference values from the host webGui, not
@@ -522,31 +539,70 @@ reduced-motion opt-out in the same PR, and new transitions use .14s ease.
 Contrast, computed with WCAG 2.x relative luminance against each theme's `--background-color`
 (translucent `--v-card` adds ≤4.5% grey and is ignored). AA = 4.5:1 for text, 3:1 for UI parts.
 
-| Pair | black | white | azure | gray | Verdict |
-|---|---|---|---|---|---|
-| inherited body text | 15.32 | 15.32 | 4.25 | 3.29 | Unraid's own; azure/gray fail (host issue) |
-| `--v-ok-fg` #4ade80 text | 9.84 | 1.56 | 1.42 | 9.84 | fails light themes |
-| `--v-warn-fg` #fbbf24 text | 10.27 | 1.49 | 1.36 | 10.27 | fails light themes |
-| `--v-bad-fg` #f87171 text | 6.20 | 2.47 | 2.26 | 6.20 | fails light themes |
-| `--v-accent-fg` #818cf8 (active tab) | 5.75 | 2.66 | 2.43 | 5.75 | fails light themes |
-| `--v-bad` #ef4444 (danger btn text) | 4.56 | 3.36 | 3.07 | 4.56 | fails light themes |
-| `#f59e0b` raw warn text (sensors, therm) | 7.98 | 1.92 | 1.75 | 7.98 | fails light themes |
-| `.muted` opacity .55 | 5.45 | 3.72 | 2.03 | 1.88 | fails white/azure/gray |
-| `.v-foot` opacity .45 | 4.12 | 2.81 | 1.76 | 1.64 | fails all |
-| `.v-sub` / `.v-tab` opacity .62 | 6.57 | 4.61 | 2.26 | 2.04 | fails azure/gray |
-| `--v-border` vs bg (UI part) | 1.25 | 1.21 | 1.20 | 1.25 | below 3:1 for input borders |
-| tile `#666` / `#888` labels | 2.99 / 4.84 | 5.13 / 3.17 | 4.69 / 2.89 | 2.99 / 4.84 | each fails on one side |
+| Pair | Theme | Ratio | Required | Pass |
+|---|---|---|---|---|
+| inherited body text | black | 15.32 | 4.5 | pass |
+| inherited body text | white | 15.32 | 4.5 | pass |
+| inherited body text | azure | 4.25 | 4.5 | fail (host theme, not this plugin) |
+| inherited body text | gray | 3.29 | 4.5 | fail (host theme, not this plugin) |
+| `--v-ok-fg` #4ade80 text | black | 9.84 | 4.5 | pass |
+| `--v-ok-fg` #4ade80 text | white | 1.56 | 4.5 | fail |
+| `--v-ok-fg` #4ade80 text | azure | 1.42 | 4.5 | fail |
+| `--v-ok-fg` #4ade80 text | gray | 9.84 | 4.5 | pass |
+| `--v-warn-fg` #fbbf24 text | black | 10.27 | 4.5 | pass |
+| `--v-warn-fg` #fbbf24 text | white | 1.49 | 4.5 | fail |
+| `--v-warn-fg` #fbbf24 text | azure | 1.36 | 4.5 | fail |
+| `--v-warn-fg` #fbbf24 text | gray | 10.27 | 4.5 | pass |
+| `--v-bad-fg` #f87171 text | black | 6.20 | 4.5 | pass |
+| `--v-bad-fg` #f87171 text | white | 2.47 | 4.5 | fail |
+| `--v-bad-fg` #f87171 text | azure | 2.26 | 4.5 | fail |
+| `--v-bad-fg` #f87171 text | gray | 6.20 | 4.5 | pass |
+| `--v-accent-fg` #818cf8 (active tab) | black | 5.75 | 4.5 | pass |
+| `--v-accent-fg` #818cf8 (active tab) | white | 2.66 | 4.5 | fail |
+| `--v-accent-fg` #818cf8 (active tab) | azure | 2.43 | 4.5 | fail |
+| `--v-accent-fg` #818cf8 (active tab) | gray | 5.75 | 4.5 | pass |
+| `--v-bad` #ef4444 (danger btn text) | black | 4.56 | 4.5 | pass |
+| `--v-bad` #ef4444 (danger btn text) | white | 3.36 | 4.5 | fail |
+| `--v-bad` #ef4444 (danger btn text) | azure | 3.07 | 4.5 | fail |
+| `--v-bad` #ef4444 (danger btn text) | gray | 4.56 | 4.5 | pass |
+| `#f59e0b` raw warn text (sensors, therm) | black | 7.98 | 4.5 | pass |
+| `#f59e0b` raw warn text (sensors, therm) | white | 1.92 | 4.5 | fail |
+| `#f59e0b` raw warn text (sensors, therm) | azure | 1.75 | 4.5 | fail |
+| `#f59e0b` raw warn text (sensors, therm) | gray | 7.98 | 4.5 | pass |
+| `.muted` opacity .55 | black | 5.45 | 4.5 | pass |
+| `.muted` opacity .55 | white | 3.72 | 4.5 | fail |
+| `.muted` opacity .55 | azure | 2.03 | 4.5 | fail |
+| `.muted` opacity .55 | gray | 1.88 | 4.5 | fail |
+| `.v-foot` opacity .45 | black | 4.12 | 4.5 | fail |
+| `.v-foot` opacity .45 | white | 2.81 | 4.5 | fail |
+| `.v-foot` opacity .45 | azure | 1.76 | 4.5 | fail |
+| `.v-foot` opacity .45 | gray | 1.64 | 4.5 | fail |
+| `.v-sub` / `.v-tab` opacity .62 | black | 6.57 | 4.5 | pass |
+| `.v-sub` / `.v-tab` opacity .62 | white | 4.61 | 4.5 | pass |
+| `.v-sub` / `.v-tab` opacity .62 | azure | 2.26 | 4.5 | fail |
+| `.v-sub` / `.v-tab` opacity .62 | gray | 2.04 | 4.5 | fail |
+| `--v-border` vs bg (UI part) | black | 1.25 | 3.0 | fail |
+| `--v-border` vs bg (UI part) | white | 1.21 | 3.0 | fail |
+| `--v-border` vs bg (UI part) | azure | 1.20 | 3.0 | fail |
+| `--v-border` vs bg (UI part) | gray | 1.25 | 3.0 | fail |
+| tile `#666` labels | black | 2.99 | 4.5 | fail |
+| tile `#666` labels | white | 5.13 | 4.5 | pass |
+| tile `#666` labels | azure | 4.69 | 4.5 | pass |
+| tile `#666` labels | gray | 2.99 | 4.5 | fail |
+| tile `#888` labels | black | 4.84 | 4.5 | pass |
+| tile `#888` labels | white | 3.17 | 4.5 | fail |
+| tile `#888` labels | azure | 2.89 | 4.5 | fail |
+| tile `#888` labels | gray | 4.84 | 4.5 | pass |
+| white on `--v-accent` #6366f1 (primary btn, active seg/chip/ibtn) | any (filled surface) | 4.47 | 4.5 | fail |
+| white on `--v-bad` #ef4444 (critical badge) | any (filled surface) | 3.76 | 4.5 | fail |
+| white on #4f9cf9 (info badge, medium chip on) | any (filled surface) | 2.82 | 4.5 | fail |
+| white on `--v-bad-fg` #f87171 (critical chip on) | any (filled surface) | 2.77 | 4.5 | fail |
+| #1a1a1a on #f59e0b (warning badge, high chip on) | any (filled surface) | 8.10 | 4.5 | pass |
+| #1a1a1a on `--v-ok-fg` #4ade80 (low chip on) | any (filled surface) | 9.99 | 4.5 | pass |
 
-Filled surfaces (theme-independent):
+Themes are Unraid webGui themes (`black`, `white`, `azure`, `gray`); the plugin has no light/dark pair of its own. The second block of rows is theme-independent: those pairs are filled surfaces, so they hold on every theme. Failures are real and tracked, not smoothed over: inherited body text on azure/gray is Unraid's own host issue; `--v-ok-fg`, `--v-warn-fg`, `--v-bad-fg`, `--v-accent-fg`, `--v-bad` text and the raw `#f59e0b` warn text fail on the two light themes; `.muted` (.55), `.v-foot` (.45) and `.v-sub`/`.v-tab` (.62) opacity text fail on the light themes (`.v-foot` on all four); `--v-border` is a UI part below 3:1 on every theme; the tile `#666`/`#888` labels each fail on one side. White on `--v-accent` is 4.47:1, 0.03 under AA; white on `--v-bad` 3.76:1 at 10.5px bold; white on `#4f9cf9` 2.82:1; white on `--v-bad-fg` 2.77:1.
 
-| Pair | Ratio | Verdict |
-|---|---|---|
-| white on `--v-accent` #6366f1 (primary btn, active seg/chip/ibtn) | 4.47 | fails AA by 0.03 |
-| white on `--v-bad` #ef4444 (critical badge) | 3.76 | fails (10.5px bold) |
-| white on #4f9cf9 (info badge, medium chip on) | 2.82 | fails |
-| white on `--v-bad-fg` #f87171 (critical chip on) | 2.77 | fails |
-| #1a1a1a on #f59e0b (warning badge, high chip on) | 8.10 | pass |
-| #1a1a1a on `--v-ok-fg` #4ade80 (low chip on) | 9.99 | pass |
+**Lint-gate:** `npx -y @google/design.md lint DESIGN.md` on this commit reports 0 errors, 24 warnings (18 `orphaned-tokens` for host-theme and chart colours used only in prose, plus the `missing-primary` and `contrast-ratio` findings listed above) and 1 info.
 
 Verified rendering (static harness of the real `vitals.css` with each theme's `--background-color`
 and `--text-color` set on the page, headless Chrome 157, 2026-11-14, after UV1/UV2): `.v-modal`,
