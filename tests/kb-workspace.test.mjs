@@ -132,10 +132,10 @@ test('KbTab renders KbWorkspace once, as the last child of its root div', () => 
   assert.ok(panelClose >= 0 && renderAt > panelClose,
     'the Panel call must be followed by the workspace child before the root closes');
 
-  // PR #160 removes this stray top-level line separately; this PR must not.
+  // PR #160 removed the stray top-level line that sat after the IIFE close
+  // (it threw `h is not defined` on every load, since `h` is IIFE-scoped).
   const lines = src.replace(/\n$/, '').split('\n');
-  assert.equal(lines.at(-1), '    h(KbWorkspace, {})',
-    'the trailing stray line must stay untouched for PR #160 to remove');
-  assert.equal((src.match(/h\(KbWorkspace, \{\}\)/g) || []).length, 2,
-    'one render in KbTab plus the trailing stray line');
+  assert.equal(lines.at(-1), '})();', 'nothing may follow the IIFE close');
+  assert.equal((src.match(/h\(KbWorkspace, \{\}\)/g) || []).length, 1,
+    'exactly one render site: the KbTab child');
 });
