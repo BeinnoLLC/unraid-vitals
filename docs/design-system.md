@@ -35,7 +35,7 @@ not claim Plane ticket state (Plane is the source of truth for that).
   of the Unraid theme, LTR stance for all hard-coded English strings.
 - Vendor assets (`js/vendor/*`, `css/uPlot.min.css`) are exempt from the token rules.
 - Gates before a PR: `npm run check` (includes `npm run lint:tokens`) and `npm run build`. See
-  `scripts/check-design-tokens.sh` for the current literal baseline (`MAX_HITS=19`).
+  `scripts/check-design-tokens.sh` for the current literal baseline (`MAX_HITS=17`).
 
 ## Colors
 
@@ -292,6 +292,12 @@ Circular hardware dots also use `--v-radius-pill` in the current CSS (e.g.
 - **Dialogs:** `useDialog()` (`js/vitals.js:779-815`) supplies Escape, focus entry/trap and focus
   return; the log drawer, findings drawer and modal use `role="dialog"` + `aria-modal="true"`
   (`:1224`, `:1515`, `:2147`).
+- **Stale banner (soft variant, UNRAIDPLUG-165):** `.v-stale-banner` (`css/vitals.css:794-797`)
+  deviates from the standard soft-warn recipe — it uses a `10%` background / `35%` border
+  `color-mix` of `var(--v-warn)` instead of the usual `15%`/`45%`, so the thin one-line banner
+  above the dashboard cards reads as a quiet notice rather than an alert surface. Precedent for
+  such a variant: the `14%`/`38%` `.v-warnnote` strip at `css/vitals.css:915-916`. Keep status text paired
+  with the tint (`role="status"` + plain-English copy) per the colour-only rule.
 
 ## Do's and Don'ts
 
@@ -342,7 +348,7 @@ These are the root `DESIGN.md` rules, annotated with what the code actually does
 
 1. No hex/`rgb()`/`hsl()` literal and no `font-family` in `css/vitals.css` outside the token block
    (now `:10-188`) and theme overrides (`:193-203`), or in `js/vitals.js` / `*.page`; vendor files
-   are exempt. `scripts/check-design-tokens.sh` is a ratchet (`MAX_HITS=19`, not the stale "170"
+   are exempt. `scripts/check-design-tokens.sh` is a ratchet (`MAX_HITS=17`, not the stale "170"
    quoted in the root spec).
 2. Canvas/SVG colours come from `tok()` / `pickColor()` (`js/vitals.js:118-132`), not a literal
    palette. `SERIES_COLORS` survives only in a CSS comment (`css/vitals.css:65`), but five hardware

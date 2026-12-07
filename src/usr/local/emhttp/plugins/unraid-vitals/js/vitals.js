@@ -1059,6 +1059,14 @@ function App() {
 
   var d = payload && payload.data;
 
+  // P22-07: a sample older than 3x the configured collector INTERVAL means the
+  // collector has stopped making progress — show a banner so the dashboard is
+  // not silently presenting history as live data.
+  // Gate on settings so a failed/late settings fetch can never fake a stale
+  // signal at the 1-minute default (false positive for INTERVAL > 1 users).
+  var intervalMin = settings ? (parseInt(settings.INTERVAL, 10) || 1) : null;
+  var stale = !!d && !!d.time && intervalMin !== null && age(d.time) > 3 * intervalMin * 60;
+
   // Dashboard poll cadence (default 10s) is user-configurable in Settings
   // and comes back on every payload as data.ui_refresh_seconds — re-arm the
   // timer whenever it changes so a saved setting takes effect on the next
@@ -1097,11 +1105,15 @@ function App() {
     try { localStorage.setItem('unraid-vitals.range', String(range)); } catch (e) { }
   }, [range]);
 
-  useEffect(function () {
+  var loadSettings = function () {
     fetch(ENDPOINT + '?action=settings', { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (j) { if (j && j.cfg) setSettings(j.cfg); })
       .catch(function () { });
+  };
+
+  useEffect(function () {
+    loadSettings();
   }, []);
 
   // P15-04: event markers, refreshed on the same cadence as findings —
@@ -1217,8 +1229,11 @@ function App() {
               h('i', { class: 'fa ' + t.icon, 'aria-hidden': 'true' }), h('span', null, t.label));
           })))),
 
+
     h('div', { class: 'v-body', id: 'v-tabpanel', role: 'tabpanel', 'aria-labelledby': 'v-tab-' + tab,
         'aria-busy': (status === 'loading' || status === 'busy') ? 'true' : 'false' },
+      d && stale ? h('div', { class: 'v-stale-banner', role: 'status' },
+        'Last sample ', ageLabel(d.time), ' — collector is not keeping up.') : null,
       !d ? (errored
         ? h('div', { class: 'v-panel' }, h('div', { class: 'v-error', role: 'alert' },
             h('i', { class: 'fa fa-warning', 'aria-hidden': 'true' }),
@@ -1238,7 +1253,7 @@ function App() {
         : tab === 'kb'     ? h(KbTab,     props)
         : tab === 'research' ? h(ResearchTab, {})
         : tab === 'cleanup' ? h(CleanupTab, {})
-        : tab === 'settings' ? h(SettingsTab, {}) : null),
+        : tab === 'settings' ? h(SettingsTab, { onSaved: loadSettings }) : null),
 
     h('div', { class: 'v-foot' },
       'unraid-vitals · samples retained on flash'),
@@ -3722,7 +3737,7 @@ function BackupsPanel() {
     confirmRestore ? h('div', { class: 'v-empty' }, 'Restoring replaces the live DB (a pre-restore backup is taken automatically). Click Confirm restore again.') : null);
 }
 
-function SettingsTab() {
+function SettingsTab(P) { var onSaved = P && P.onSaved;
   var s1 = useState(null), cfg = s1[0], setCfg = s1[1];
   var s2 = useState(null), meta = s2[0], setMeta = s2[1];
   var s3 = useState('idle'), saveState = s3[0], setSaveState = s3[1];
@@ -3795,7 +3810,7 @@ function SettingsTab() {
     var body = new URLSearchParams(merge(cfg, { csrf_token: window.__V_CSRF__ || meta.csrf_token || '' }));
     fetch(ENDPOINT + '?action=save_settings', { method: 'POST', headers: vCsrfHeaders(), body: body })
       .then(function (r) { return r.json(); })
-      .then(function (j) { setSaveState(j && j.ok ? 'saved' : 'error'); if (j && j.ok) reload();
+      .then(function (j) { setSaveState(j && j.ok ? 'saved' : 'error'); if (j && j.ok) { reload(); if (onSaved) onSaved(); }
         setTimeout(function () { setSaveState('idle'); }, 2500); })
       .catch(function () { setSaveState('error'); });
   };
