@@ -583,7 +583,7 @@ return; status is never colour-only (pair it with text: the badge count, pill la
    `js/vitals.js` / `*.page`; vendor files are exempt. Uses of `var(--v-font-mono)` at
    `css:328, 487, 797` are fine. Enforced by `npm run lint:tokens`
    (`scripts/check-design-tokens.sh`, part of `npm run check`). It is a ratchet: 17 literals are
-   tolerated today (`MAX_HITS=19` baseline), no new ones are allowed, and the baseline is lowered
+   tolerated today (`MAX_HITS=17` baseline), no new ones are allowed, and the baseline is lowered
    as literals move to tokens.
 2. Canvas/SVG colours in vitals.js come from `--v-*` tokens via `tok()` / `pickColor()`. No hex at
    call sites. The old `PAL` / `resolvePalette()` / `SERIES_COLORS` arrays are gone; the remaining
