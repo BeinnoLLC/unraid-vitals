@@ -29,6 +29,16 @@ BUILD="1"
 PKGNAME="${NAME}-${VERSION}-${ARCH}-${BUILD}"
 DIST="${VITALS_DIST_DIR:-$ROOT/dist}"   # override only for tests
 
+# DIST feeds an rm -rf; only allow the default dist/ or somewhere under TMPDIR.
+case "$DIST" in
+  "$ROOT/dist"|"${TMPDIR:-/tmp}"/*|"/tmp"/*) ;;
+  *)
+    echo "refusing unsafe VITALS_DIST_DIR=$DIST" >&2
+    echo "  must be '$ROOT/dist' or inside \"${TMPDIR:-/tmp}\"" >&2
+    exit 1
+    ;;
+esac
+
 rm -rf "$DIST"
 mkdir -p "$DIST"
 
@@ -84,7 +94,7 @@ sed -e "s|@VERSION@|$VERSION|g" \
     -e "s|@GITHUB@|$GITHUB|g" \
     -e "s|@PKGNAME@|$PKGNAME|g" \
     "$ROOT/build/plugin.plg.template" > "$PLG"
-[ -n "${VITALS_SKIP_TRACKED_PLG:-}" ] || cp "$PLG" "$ROOT/plugins/$NAME.plg"
+[ "${VITALS_SKIP_TRACKED_PLG:-}" = "1" ] || cp "$PLG" "$ROOT/plugins/$NAME.plg"
 
 # ---------------------------------------------------------------- checksums -
 (

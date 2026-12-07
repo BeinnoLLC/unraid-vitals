@@ -43,9 +43,23 @@ require_once $H;
 ok('installed path => prod', v_health_env('/usr/local/emhttp/plugins/unraid-vitals') === 'prod');
 
 // Headers are only observable over HTTP (CLI headers_list() is empty): use the built-in server.
-$port = 18000 + getmypid() % 1000;
-$pid = trim(shell_exec("php -S 127.0.0.1:$port -t " . escapeshellarg(dirname($H)) . ' >/dev/null 2>&1 & echo $!'));
-usleep(600000);
+// Retry a few ports (collisions) and poll readiness before testing.
+$base = 18000 + getmypid() % 1000;
+$pid = 0;
+$port = $base;
+for ($try = 0; $try < 4 && !$pid; $try++) {
+  $port = $base + $try;
+  $pid = trim(shell_exec("php -S 127.0.0.1:$port -t " . escapeshellarg(dirname($H)) . ' >/dev/null 2>&1 & echo $!'));
+  if (!$pid) { continue; }
+  $ready = false;
+  for ($i = 0; $i < 20; $i++) {
+    usleep(100000);
+    $ctx0 = stream_context_create(['http' => ['ignore_errors' => true, 'timeout' => 1]]);
+    if (@file_get_contents("http://127.0.0.1:$port/health.php", false, $ctx0) !== false) { $ready = true; break; }
+  }
+  if (!$ready) { shell_exec("kill $pid 2>/dev/null"); $pid = 0; }
+}
+ok('server started', $pid !== 0);
 foreach (['/health.php' => 'direct', '/ajax.php?action=health' => 'ajax'] as $path => $lbl) {
   $ctx = stream_context_create(['http' => ['ignore_errors' => true, 'timeout' => 5]]);
   $body = @file_get_contents("http://127.0.0.1:$port$path", false, $ctx);

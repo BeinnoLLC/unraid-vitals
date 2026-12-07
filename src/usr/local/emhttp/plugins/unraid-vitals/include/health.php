@@ -38,6 +38,7 @@ function v_health_payload(?string $root = null): array {
 function v_health_respond(): void {
   http_response_code(200);
   header('Content-Type: application/json');
+  header('X-Content-Type-Options: nosniff');
   header('Cache-Control: no-store');
   echo json_encode(v_health_payload(), JSON_UNESCAPED_SLASHES);
 }
