@@ -25,6 +25,19 @@ const V_JOBCONTROL_DIR = '/var/tmp/unraid-vitals';
 if (!defined('V_CROND_DIR')) define('V_CROND_DIR', '/etc/cron.d');
 
 /**
+ * Single source of truth for a job's lock file (UNRAIDPLUG-227 — do not inline
+ * these paths at call sites). The collector self-locks on a dedicated
+ * collector-run.lock (PR #166) so its wrapper/probes must resolve the same
+ * file, and the wrapper must NOT flock it (double-flock starves the child —
+ * the exact exit-0 no-op bug PR #166 fixed, in reverse).
+ */
+function v_job_lock_path(string $id): string {
+  return $id === 'collector'
+    ? V_JOBCONTROL_DIR . '/collector-run.lock'
+    : V_JOBCONTROL_DIR . '/' . $id . '.lock';
+}
+
+/**
  * @return array<string, array{id:string,label:string,sched:string,cmd:string,env:array<string,string>,needs_node:bool,log:string}>
  */
 function v_sched_registry(): array {
