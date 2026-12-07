@@ -13,7 +13,7 @@
 set -euo pipefail
 ROOT="${1:-src/usr/local/emhttp/plugins/unraid-vitals}"
 CSS="$ROOT/css/vitals.css"
-MAX_HITS="${MAX_HITS:-19}"
+MAX_HITS="${MAX_HITS:-17}"
 COLOR_RE='#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?)\('
 FONT_RE='font-family|fontFamily'
 PATTERN="($COLOR_RE)|($FONT_RE)"

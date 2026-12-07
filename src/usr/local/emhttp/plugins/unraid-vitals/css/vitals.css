@@ -163,7 +163,7 @@
      - 3px x5 (inline code chip, v-fan-bar + fill, v-bar + fill) -> xs, +1px —
        on the 5px-tall bars 3px and 4px clamp to the same half-height radius,
        so only the code chip visibly changes.
-     - 10px x5 (v-logo, v-modal, v-card-icon, v-toast, v-therm) -> --v-radius,
+     - 10px x6 (v-logo, v-modal, v-card-icon, v-toast, v-therm, v-skel-badge) -> --v-radius,
        +2px desktop / 0 phone (token is 12px; the phone block at :824 overrides
        it to 10px). Audit target wins; token deliberately NOT retuned.
      - 9px x1 (v-badge, 17px tall) -> --v-radius, 0 — 9px on a 17px-tall badge
@@ -779,6 +779,17 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
   display: flex; flex-direction: column; align-items: center; gap: 4px;
 }
 
+/* Error panel (UNRAIDPLUG-164) — full opacity so the Retry control keeps real
+   contrast and focus; the error colour comes from the crit token. */
+.vitals .v-error {
+  font-size: var(--v-fs-sm); padding: 16px 18px; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  border: 1px solid var(--v-bad); border-radius: var(--v-radius);
+  background: color-mix(in srgb, var(--v-bad) 8%, transparent);
+}
+.vitals .v-error .v-btn { min-width: 96px; }
+.vitals .v-panel .v-error { border: 0; padding: 0; background: none; }
+
 /* Tables -------------------------------------------------------------------
    Hairline rows with a hover tint instead of heavy borders everywhere;
    numeric columns are right-aligned and tabular so figures actually line up. */
@@ -1038,6 +1049,32 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
 .vitals .v-radar-val { font-variant-numeric: tabular-nums; color: var(--v-muted); }
 
 
+/* Skeleton placeholders (UNRAIDPLUG-164) — mirror the dashboard's cards +
+   panel grid while the first payload loads. Generic shapes only; the pulse
+   uses the neutral base so it follows every webGui theme automatically. */
+.vitals .v-skel-line {
+  height: 12px; border-radius: var(--v-radius-sm); margin-bottom: 8px;
+  background: color-mix(in srgb, var(--v-neutral) 18%, transparent);
+  animation: v-skel-pulse 1.4s ease-in-out infinite;
+}
+.vitals .v-skel-line:last-child { margin-bottom: 0; }
+.vitals .v-skel-badge {
+  width: 40px; height: 40px; flex: none; border-radius: var(--v-radius);
+  background: color-mix(in srgb, var(--v-neutral) 18%, transparent);
+  animation: v-skel-pulse 1.4s ease-in-out infinite;
+}
+.vitals .v-skel-lines { flex: 1; min-width: 0; }
+.vitals .v-skel-card { pointer-events: none; }
+.vitals .v-skel-panel { min-height: 150px; }
+.vitals .v-skel-title { margin-bottom: 14px; }
+.vitals .v-skel-line.w30 { width: 30%; }
+.vitals .v-skel-line.w45 { width: 45%; }
+.vitals .v-skel-line.w60 { width: 60%; }
+.vitals .v-skel-line.w70 { width: 70%; }
+.vitals .v-skel-line.w75 { width: 75%; }
+.vitals .v-skel-line.w90 { width: 90%; }
+@keyframes v-skel-pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+
 @media (prefers-reduced-motion: reduce) {
   .vitals .v-fanicon-blades { animation: none; }
   .vitals .v-card:hover { transform: none; }
@@ -1047,6 +1084,7 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
   .vitals .v-fan.stall { animation: none; }
   .vitals .v-volt-oor { animation: none; }
   .vitals .v-therm-crit { animation: none; }
+  .vitals .v-skel-line, .vitals .v-skel-badge { animation: none; }
   .vitals .v-therm:hover { transform: none; }
   .vitals .v-hbar-track i { transition: none; }
   .vitals .v-bar > i { transition: none; }

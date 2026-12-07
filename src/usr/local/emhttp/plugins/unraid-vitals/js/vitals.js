@@ -1033,13 +1033,14 @@ function App() {
   var s8 = useState(false), findingsOpen = s8[0], setFindingsOpen = s8[1];
   var s9 = useState([]), chartEvents = s9[0], setChartEvents = s9[1];
   var s10 = useState(null), settings = s10[0], setSettings = s10[1];
+  var s11 = useState(false), errored = s11[0], setErrored = s11[1];
 
   var load = function (force) {
     setStatus(function (s) { return s === 'loading' ? s : 'busy'; });
     fetch(ENDPOINT + '?action=' + (force ? 'refresh' : 'data'), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
-      .then(function (j) { if (j && j.ok) { setPayload(j); setStatus('ok'); } else setStatus('error'); })
-      .catch(function () { setStatus('error'); });
+      .then(function (j) { if (j && j.ok) { setPayload(j); setErrored(false); setStatus('ok'); } else { setErrored(true); setStatus('error'); } })
+      .catch(function () { setErrored(true); setStatus('error'); });
   };
 
   var loadFindings = function () {
@@ -1182,8 +1183,16 @@ function App() {
             h('i', { class: 'fa ' + t.icon, 'aria-hidden': 'true' }), h('span', null, t.label));
         }))),
 
-    h('div', { class: 'v-body', id: 'v-tabpanel', role: 'tabpanel', 'aria-labelledby': 'v-tab-' + tab },
-      !d ? h('div', { class: 'v-panel' }, h('div', { class: 'v-empty' }, 'Loading…'))
+    h('div', { class: 'v-body', id: 'v-tabpanel', role: 'tabpanel', 'aria-labelledby': 'v-tab-' + tab,
+        'aria-busy': (status === 'loading' || status === 'busy') ? 'true' : 'false' },
+      !d ? (errored
+        ? h('div', { class: 'v-panel' }, h('div', { class: 'v-error', role: 'alert' },
+            h('i', { class: 'fa fa-warning', 'aria-hidden': 'true' }),
+            h('span', null, 'Collection error — no data yet.'),
+            h('button', { class: 'v-btn', 'aria-disabled': status === 'busy' ? 'true' : 'false',
+              onClick: function () { if (status !== 'busy') load(true); } },
+              status === 'busy' ? 'Retrying…' : 'Retry')))
+        : h(SkeletonDashboard))
         : tab === 'dash'   ? h(DashTab,   props)
         : tab === 'array'  ? h(ArrayTab,  props)
         : tab === 'docker' ? h(DockerTab, props)
@@ -1201,6 +1210,32 @@ function App() {
       'unraid-vitals · samples retained on flash'),
     h(LogDrawer, { open: drawerOpen, onClose: function () { setDrawerOpen(false); } }),
     h(FindingsDrawer, { findings: findings, open: findingsOpen, onClose: function () { setFindingsOpen(false); } }));
+}
+
+/* ----------------------------------------------- loading skeleton (U164) */
+
+/* Placeholder that mirrors the dashboard's 8 stat cards + panel grid while
+   the first payload loads. Purely structural: no data, no text, marked
+   aria-hidden so screen readers only announce the surrounding status. */
+function SkeletonDashboard() {
+  var i, cards = [], panels = [];
+  for (i = 0; i < 8; i++) {
+    cards.push(h('div', { key: 'c' + i, class: 'v-card v-skel-card', 'aria-hidden': 'true' },
+      h('div', { class: 'v-skel-badge' }),
+      h('div', { class: 'v-skel-lines' },
+        h('div', { class: 'v-skel-line w45' }),
+        h('div', { class: 'v-skel-line w70' }))));
+  }
+  for (i = 0; i < 4; i++) {
+    panels.push(h('div', { key: 'p' + i, class: 'v-panel v-skel-panel', 'aria-hidden': 'true' },
+      h('div', { class: 'v-skel-line w30 v-skel-title' }),
+      h('div', { class: 'v-skel-line w90' }),
+      h('div', { class: 'v-skel-line w75' }),
+      h('div', { class: 'v-skel-line w60' })));
+  }
+  return h('div', null,
+    h('div', { class: 'v-cards v-cards-4' }, cards),
+    h('div', { class: 'v-grid' }, panels));
 }
 
 /* ------------------------------------------------------------ log drawer */
