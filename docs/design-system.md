@@ -16,7 +16,7 @@ the code at the current checkout, not proposed values. These sources were used:
 |---|---|
 | `DESIGN.md` (root) | Section order, hard rules, accessibility notes and the UV/Plane mismatch table |
 | `docs/design-audit.md` | Read-only mismatch audit of main @ `31de94e` (2026-11-13), with UV → `UNRAIDPLUG-*` IDs |
-| `css/vitals.css` | The token block (`css/vitals.css:10-188`) and light-theme overrides (`:193-203`) |
+| `css/vitals.css` | The token block (`css/vitals.css:10-202`) and light-theme overrides (`:207-217`) |
 | `js/vitals.js` | `tok()` / `pickColor()` (`:118-132`), `lvl()` (`:47`, `:2377-2381`), `heat()` (`:2419-2424`) |
 | `include/store.php` | Alert-engine thresholds and severity strings (`:67-74`, `:651-821`) |
 
@@ -39,7 +39,7 @@ not claim Plane ticket state (Plane is the source of truth for that).
 
 ## Colors
 
-The app's UI colours live in the `.vitals { }` token block (`css/vitals.css:10-188`). JavaScript
+The app's UI colours live in the `.vitals { }` token block (`css/vitals.css:10-202`). JavaScript
 resolves them at runtime: `tok(name)` reads the computed property from `.vitals` (`js/vitals.js:122-129`,
 `getComputedStyle` at `:126`, `getPropertyValue` at `:128`),
 and `pickColor(i)` resolves `tok('v-series-' + (i % 20 + 1))` (`:131-132`). There is no defined
@@ -189,7 +189,7 @@ checking the UI call site.
 
 ### Theme inheritance
 
-Base values above are tuned for the dark themes. `css/vitals.css:193-203` overrides six tokens
+Base values above are tuned for the dark themes. `css/vitals.css:207-217` overrides six tokens
 for `html.Theme--white .vitals, html.Theme--azure .vitals`:
 
 | Token | Dark base | White/azure override |
@@ -347,7 +347,7 @@ Reuse it for any new motion; do not add a new duration literal.
 These are the root `DESIGN.md` rules, annotated with what the code actually does here:
 
 1. No hex/`rgb()`/`hsl()` literal and no `font-family` in `css/vitals.css` outside the token block
-   (now `:10-188`) and theme overrides (`:193-203`), or in `js/vitals.js` / `*.page`; vendor files
+   (now `:10-202`) and theme overrides (`:207-217`), or in `js/vitals.js` / `*.page`; vendor files
    are exempt. `scripts/check-design-tokens.sh` is a ratchet (`MAX_HITS=17`, not the stale "170"
    quoted in the root spec).
 2. Canvas/SVG colours come from `tok()` / `pickColor()` (`js/vitals.js:118-132`), not a literal
