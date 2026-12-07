@@ -4,8 +4,8 @@
  * after the closing `})();` is still valid JavaScript, so `node --check`
  * stays green while the browser throws `ReferenceError: h is not defined`
  * on every page load, after the rest of the app already mounted. #38 put a
- * stray `h(KbWorkspace, {})` there. KbWorkspace stays defined but unrendered
- * until its curation UI is fixed in a follow-up ticket.
+ * stray `h(KbWorkspace, {})` there. KbWorkspace is now rendered once, inside
+ * KbTab; the stray call after the IIFE is gone (#160/#171).
  *
  * These tests pin the file ending and an actual VM load with no mount target.
  * A control case re-adds the stray line and proves the harness really catches
