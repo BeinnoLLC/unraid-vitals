@@ -1,0 +1,67 @@
+name: pr-checks
+
+# PR hygiene gates: conventional-commit title, size cap, and a filled-in
+# "How tested" section. Plain bash, no third-party actions, read-only token.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  pull-requests: read
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: PR title is a conventional commit
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          re='^(feat|fix|chore|docs|refactor|test|perf|ci|build|style|revert)(\([a-zA-Z0-9._/-]+\))?!?: .+'
+          if [[ "$PR_TITLE" =~ $re ]]; then
+            echo "Title OK: $PR_TITLE"
+          else
+            echo "::error::PR title must follow Conventional Commits, e.g. 'fix(ui): handle empty disk list'. Got: $PR_TITLE"
+            exit 1
+          fi
+
+      - name: PR size is at most 400 changed lines
+        env:
+          ADDITIONS: ${{ github.event.pull_request.additions }}
+          DELETIONS: ${{ github.event.pull_request.deletions }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          total=$(( ADDITIONS + DELETIONS ))
+          echo "Changed lines: $total (+$ADDITIONS -$DELETIONS)"
+          if (( total <= 400 )); then exit 0; fi
+          if [[ "$LABELS" == *'"large-pr"'* ]]; then
+            echo "Over 400 lines, allowed by the large-pr label."
+            exit 0
+          fi
+          echo "::error::PR changes $total lines (limit 400). Split it: land refactors/renames first, then behaviour changes, one concern per PR (stack PRs on each other if needed). If it truly cannot be split, add the 'large-pr' label."
+          exit 1
+
+      - name: How tested section is filled in
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          # Text between the "How tested" heading and the next heading,
+          # with HTML comments and blank lines removed.
+          section=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | awk '
+            /^#+[[:space:]]*How tested/ { on=1; next }
+            on && /^#+[[:space:]]/ { exit }
+            on { print }
+          ' | sed -e ':a' -e 'N' -e '$!ba' -e 's/<!--[^>]*-->//g' | grep -v '^[[:space:]]*$' || true)
+          if [[ -z "$section" ]]; then
+            echo "::error::The 'How tested' section of the PR description is missing or empty. Describe the commands you ran and their result."
+            exit 1
+          fi
+          echo "How tested:"
+          printf '%s\n' "$section"
