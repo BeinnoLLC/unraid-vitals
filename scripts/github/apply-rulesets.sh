@@ -13,6 +13,10 @@ FILE="$DIR/rulesets/main.json"
 NAME="main protection"
 
 dry_run=true
+if [[ $# -gt 1 ]]; then
+  echo "usage: $0 [--dry-run | --apply]  (default: --dry-run)" >&2
+  exit 2
+fi
 case "${1:-}" in
   --dry-run|"") dry_run=true ;;
   --apply) dry_run=false ;;
