@@ -581,6 +581,14 @@ Contrast, computed with WCAG 2.x relative luminance against each theme's `--back
 | `.v-sub` / `.v-tab` opacity .62 | white | 4.61 | 4.5 | pass |
 | `.v-sub` / `.v-tab` opacity .62 | azure | 2.26 | 4.5 | fail |
 | `.v-sub` / `.v-tab` opacity .62 | gray | 2.04 | 4.5 | fail |
+| `th` opacity .58 | black | 5.96 | 4.5 | pass |
+| `th` opacity .58 | white | 4.10 | 4.5 | fail |
+| `th` opacity .58 | azure | 2.13 | 4.5 | fail |
+| `th` opacity .58 | gray | 1.95 | 4.5 | fail |
+| `.v-card-label` opacity .6 | black | 6.26 | 4.5 | pass |
+| `.v-card-label` opacity .6 | white | 4.35 | 4.5 | fail |
+| `.v-card-label` opacity .6 | azure | 2.19 | 4.5 | fail |
+| `.v-card-label` opacity .6 | gray | 2.00 | 4.5 | fail |
 | `--v-border` vs bg (UI part) | black | 1.25 | 3.0 | fail |
 | `--v-border` vs bg (UI part) | white | 1.21 | 3.0 | fail |
 | `--v-border` vs bg (UI part) | azure | 1.20 | 3.0 | fail |
