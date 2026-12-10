@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Apply the "main protection" ruleset to BeinnoLLC/unraid-vitals.
-#   --dry-run  print the JSON and the gh command that would run; no API call.
-#   (no flag)  create or update the ruleset (needs repo admin via gh auth).
+#   (no flag)  DRY RUN by default: print the JSON and the gh commands that
+#              would run. No API call is made.
+#   --dry-run  same as no flag.
+#   --apply    create or update the ruleset (needs repo admin via gh auth).
+#              This is the only way to write to GitHub.
 set -euo pipefail
 
 REPO="BeinnoLLC/unraid-vitals"
@@ -9,11 +12,11 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FILE="$DIR/rulesets/main.json"
 NAME="main protection"
 
-dry_run=false
+dry_run=true
 case "${1:-}" in
-  --dry-run) dry_run=true ;;
-  "") ;;
-  *) echo "usage: $0 [--dry-run]" >&2; exit 2 ;;
+  --dry-run|"") dry_run=true ;;
+  --apply) dry_run=false ;;
+  *) echo "usage: $0 [--dry-run | --apply]  (default: --dry-run)" >&2; exit 2 ;;
 esac
 
 [[ -f "$FILE" ]] || { echo "missing $FILE" >&2; exit 1; }
@@ -22,7 +25,7 @@ if $dry_run; then
   echo "# Ruleset payload ($FILE):"
   cat "$FILE"
   echo
-  echo "# Intended commands (not executed):"
+  echo "# Intended commands (not executed; re-run with --apply to write):"
   echo "gh auth status"
   echo "gh api repos/$REPO/rulesets --jq '.[] | select(.name==\"$NAME\") | .id'"
   echo "# if an id is found:"
