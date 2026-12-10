@@ -6,13 +6,16 @@ name: pr-checks
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+  # Merge queue: the required pr-checks context must still report, so the job
+  # runs here too. PR-only steps are skipped; see the first step.
+  merge_group:
 
 permissions:
   pull-requests: read
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -20,7 +23,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: merge_group note
+        if: github.event_name == 'merge_group'
+        run: "echo 'merge_group: PR hygiene already enforced on the pull request'"
+
       - name: PR title is a conventional commit
+        if: github.event_name == 'pull_request'
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
@@ -33,6 +41,7 @@ jobs:
           fi
 
       - name: PR size is at most 400 changed lines
+        if: github.event_name == 'pull_request'
         env:
           ADDITIONS: ${{ github.event.pull_request.additions }}
           DELETIONS: ${{ github.event.pull_request.deletions }}
@@ -49,6 +58,7 @@ jobs:
           exit 1
 
       - name: How tested section is filled in
+        if: github.event_name == 'pull_request'
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
