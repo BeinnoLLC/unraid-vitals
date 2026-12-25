@@ -90,6 +90,13 @@
      fixed dark. The fallback lives only here in the token block. */
   --v-surface: var(--background-color, #1d1b1b);
 
+  /* Sticky hero offset (UNRAIDPLUG-146). The webGui sticks its top nav at
+     top:0; the upstream desktop nav row is 4rem tall, but no nav-height
+     token is exposed by the host and this repo cannot prove its runtime
+     height. 4rem is therefore an assumption to verify in QA on all themes
+     and with non-default Display font sizes. */
+  --v-hero-top: 4rem;
+
   /* Base neutral for per-use alpha tints — color-mix(in srgb, var(--v-neutral)
      N%, transparent) reproduces the old rgba(127,127,127,…) literals exactly. */
   --v-neutral: rgb(127, 127, 127);
@@ -117,7 +124,9 @@
 
   /* Z-index scale (UV15, UNRAIDPLUG-215) — paint order preserved exactly:
      --v-z-chart-1: 2 (threshold line) ; --v-z-chart-2: 3 (event marker) ;
-     --v-z-chart-3: 4 (chart badge) ; --v-z-chart-4: 9 (chart menu backdrop,
+     --v-z-chart-3: 4 (chart badge) ; --v-z-hero: 5 (sticky hero, above chart
+       decorations, below chart menu backdrop/popover) ;
+     --v-z-chart-4: 9 (chart menu backdrop,
        extra step — 5 chart-layer values need 4 distinct steps) ;
      --v-z-popover: 10 (chart menu popover) ; --v-z-modal: 200 (modal backdrop) ;
      --v-z-toast: 1000 (toast stack) ; --v-z-drawer-backdrop: 9998 (drawer
@@ -127,12 +136,17 @@
   --v-z-chart-1: 2;
   --v-z-chart-2: 3;
   --v-z-chart-3: 4;
+  --v-z-hero: 5;
   --v-z-chart-4: 9;
   --v-z-popover: 10;
   --v-z-modal: 200;
   --v-z-toast: 1000;
   --v-z-drawer-backdrop: 9998;
   --v-z-drawer: 9999;
+
+  /* Low elevation for the sticky hero and stat-card hover — the existing
+     card-lift shadow, tokenized instead of introducing a new shadow value. */
+  --v-shadow-low: 0 10px 24px rgba(0, 0, 0, .16);
 
   /* Duration tokens (UV16, UNRAIDPLUG-216) */
   --v-dur-fast: .14s;
@@ -149,7 +163,7 @@
      - 3px x5 (inline code chip, v-fan-bar + fill, v-bar + fill) -> xs, +1px —
        on the 5px-tall bars 3px and 4px clamp to the same half-height radius,
        so only the code chip visibly changes.
-     - 10px x5 (v-logo, v-modal, v-card-icon, v-toast, v-therm) -> --v-radius,
+     - 10px x6 (v-logo, v-modal, v-card-icon, v-toast, v-therm, v-skel-badge) -> --v-radius,
        +2px desktop / 0 phone (token is 12px; the phone block at :824 overrides
        it to 10px). Audit target wins; token deliberately NOT retuned.
      - 9px x1 (v-badge, 17px tall) -> --v-radius, 0 — 9px on a 17px-tall badge
@@ -232,9 +246,10 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
    header IS the navigation surface, not a banner sitting above it. */
 
 .vitals .v-hero {
+  position: sticky; top: var(--v-hero-top); z-index: var(--v-z-hero);
   margin-bottom: var(--v-gap);
-  background: var(--v-card); border: 1px solid var(--v-border); border-radius: var(--v-radius);
-  overflow: hidden;
+  background: var(--v-surface); border-bottom: 1px solid var(--v-border); border-radius: var(--v-radius);
+  box-shadow: var(--v-shadow-low); overflow: hidden;
 }
 .vitals .v-hero-row {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
@@ -378,7 +393,7 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
 /* Rich reports (research / study kind) — render through renderMd() as real
    headings/lists/paragraphs, so this drops the pre-wrap and gives them
    normal prose rhythm instead of the flat finding-note look. */
-.vitals .v-kb-doc-body.v-kb-doc-rich { white-space: normal; font-size: var(--v-fs-md); }
+.vitals .v-kb-doc-body.v-kb-doc-rich { white-space: pre-line; font-size: var(--v-fs-md); }
 .vitals .v-kb-doc-body.v-kb-doc-rich h3,
 .vitals .v-kb-doc-body.v-kb-doc-rich h4,
 .vitals .v-kb-doc-body.v-kb-doc-rich h5 { color: var(--v-fg, inherit); margin: 14px 0 6px; font-size: var(--v-fs-md); opacity: .95; }
@@ -643,7 +658,7 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
 .vitals .v-card:hover {
   transform: translateY(-2px); background: var(--v-card-hover);
   border-color: color-mix(in srgb, var(--v-accent) 30%, var(--v-border));
-  box-shadow: 0 10px 24px rgba(0, 0, 0, .16);
+  box-shadow: var(--v-shadow-low);
 }
 .vitals .v-card-body { min-width: 0; flex: 1; }
 /* Every card gets an icon badge now — never a bare donut gauge in its place
@@ -764,6 +779,23 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
   display: flex; flex-direction: column; align-items: center; gap: 4px;
 }
 
+/* Error panel (UNRAIDPLUG-164) — full opacity so the Retry control keeps real
+   contrast and focus; the error colour comes from the crit token. */
+.vitals .v-error {
+  font-size: var(--v-fs-sm); padding: 16px 18px; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  border: 1px solid var(--v-bad); border-radius: var(--v-radius);
+  background: color-mix(in srgb, var(--v-bad) 8%, transparent);
+}
+.vitals .v-error .v-btn { min-width: 96px; }
+.vitals .v-panel .v-error { border: 0; padding: 0; background: none; }
+
+/* Stale-data banner (UNRAIDPLUG-165) — soft warn tint above the cards. */
+.vitals .v-stale-banner {
+  font-size: var(--v-fs-sm); color: var(--v-warn-fg); padding: 6px 8px; border-radius: var(--v-radius-sm);
+  background: color-mix(in srgb, var(--v-warn) 10%, transparent); border: 1px solid color-mix(in srgb, var(--v-warn) 35%, transparent);
+}
+
 /* Tables -------------------------------------------------------------------
    Hairline rows with a hover tint instead of heavy borders everywhere;
    numeric columns are right-aligned and tabular so figures actually line up. */
@@ -834,8 +866,27 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
    just a coloured word, which is what makes a tabbed app feel like an app. */
 
 .vitals .v-tabs {
-  display: flex; gap: 4px; margin-bottom: var(--v-gap); flex-wrap: wrap;
+  display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: var(--v-gap);
   border-bottom: 1px solid var(--v-border); padding-bottom: 2px;
+  overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--v-border) transparent;
+  -webkit-overflow-scrolling: touch;
+}
+.vitals .v-tabs::-webkit-scrollbar { height: 7px; }
+.vitals .v-tabs::-webkit-scrollbar-thumb { background: var(--v-border); border-radius: var(--v-radius-xs); }
+/* Edge fades signal that the strip pans sideways. Baseline is hidden; JS
+   measures the strip and toggles is-overflowing / is-at-start / is-at-end on
+   the wrapper, and the ≤1023px media block turns the fades on only when the
+   state allows. */
+.vitals .v-tabs-wrap { position: relative; }
+.vitals .v-tabs-wrap::after {
+  content: ''; display: none; position: absolute; right: 0; bottom: 0; width: 34px; height: 100%;
+  pointer-events: none; border-radius: 0 0 0 var(--v-radius-sm);
+  background: linear-gradient(to left, var(--v-surface) 0%, transparent 100%);
+}
+.vitals .v-tabs-wrap::before {
+  content: ''; display: none; position: absolute; left: 0; bottom: 0; width: 34px; height: 100%;
+  pointer-events: none; border-radius: 0 0 var(--v-radius-sm) 0;
+  background: linear-gradient(to right, var(--v-surface) 0%, transparent 100%);
 }
 .vitals .v-tab {
   background: transparent; border: 1px solid transparent; border-bottom: none;
@@ -877,16 +928,9 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
   .vitals .v-span2 { grid-column: span 1; }
   .vitals .v-storage-detail { grid-template-columns: 1fr; }
   .vitals .v-panel { padding: 14px 15px; }
-  /* Tables never widen the page: the .v-scroll wrapper pans sideways. */
-  .vitals .v-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  .vitals .v-scroll table { min-width: 520px; }
-  .vitals .v-scroll.v-scroll-off { overflow-x: auto; }
-}
-
-/* Tab strip: one horizontally-scrollable row instead of wrapping into two
-   ragged lines (the pattern every mobile app uses for many tabs). Labels
-   stay visible on tablets; phones go icon-only. */
-@media (max-width: 1023px) {
+  /* P22-03: on narrow screens the hero tabs strip becomes its own horizontally
+     scrollable rail with edge fades, instead of wrapping to two rows. One
+     media block sets scrollbar + padding for the rail. */
   .vitals .v-tabs {
     flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain;
     scrollbar-width: none; -ms-overflow-style: none; padding-bottom: 0;
@@ -894,6 +938,13 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
   }
   .vitals .v-tabs::-webkit-scrollbar { display: none; }
   .vitals .v-tab { flex: 0 0 auto; scroll-snap-align: start; white-space: nowrap; }
+  .vitals .v-tabs-wrap.is-overflowing:not(.is-at-start)::before { display: block; }
+  .vitals .v-tabs-wrap.is-overflowing:not(.is-at-end)::after { display: block; }
+
+  /* Tables never widen the page: the .v-scroll wrapper pans sideways. */
+  .vitals .v-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .vitals .v-scroll table { min-width: 520px; }
+  .vitals .v-scroll.v-scroll-off { overflow-x: auto; }
 }
 
 /* Phone. */
@@ -975,6 +1026,10 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
 .vitals .v-toast-warn { border-left-color: var(--v-bad); }
 .vitals .v-toast-warn > i { color: var(--v-bad); }
 .vitals .v-toast-info > i { color: var(--v-accent); }
+.vitals .v-toast-ok { border-left-color: var(--v-ok); }
+.vitals .v-toast-ok > i { color: var(--v-ok); }
+.vitals .v-toast-error { border-left-color: var(--v-bad); }
+.vitals .v-toast-error > i { color: var(--v-bad); }
 .vitals .v-toast > i { margin-top: 2px; }
 .vitals .v-toast-title { font-weight: 650; font-size: var(--v-fs-md); }
 .vitals .v-toast-msg { font-size: var(--v-fs-sm); color: var(--v-muted); margin-top: 2px;
@@ -1023,6 +1078,32 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
 .vitals .v-radar-val { font-variant-numeric: tabular-nums; color: var(--v-muted); }
 
 
+/* Skeleton placeholders (UNRAIDPLUG-164) — mirror the dashboard's cards +
+   panel grid while the first payload loads. Generic shapes only; the pulse
+   uses the neutral base so it follows every webGui theme automatically. */
+.vitals .v-skel-line {
+  height: 12px; border-radius: var(--v-radius-sm); margin-bottom: 8px;
+  background: color-mix(in srgb, var(--v-neutral) 18%, transparent);
+  animation: v-skel-pulse 1.4s ease-in-out infinite;
+}
+.vitals .v-skel-line:last-child { margin-bottom: 0; }
+.vitals .v-skel-badge {
+  width: 40px; height: 40px; flex: none; border-radius: var(--v-radius);
+  background: color-mix(in srgb, var(--v-neutral) 18%, transparent);
+  animation: v-skel-pulse 1.4s ease-in-out infinite;
+}
+.vitals .v-skel-lines { flex: 1; min-width: 0; }
+.vitals .v-skel-card { pointer-events: none; }
+.vitals .v-skel-panel { min-height: 150px; }
+.vitals .v-skel-title { margin-bottom: 14px; }
+.vitals .v-skel-line.w30 { width: 30%; }
+.vitals .v-skel-line.w45 { width: 45%; }
+.vitals .v-skel-line.w60 { width: 60%; }
+.vitals .v-skel-line.w70 { width: 70%; }
+.vitals .v-skel-line.w75 { width: 75%; }
+.vitals .v-skel-line.w90 { width: 90%; }
+@keyframes v-skel-pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+
 @media (prefers-reduced-motion: reduce) {
   .vitals .v-fanicon-blades { animation: none; }
   .vitals .v-card:hover { transform: none; }
@@ -1032,6 +1113,7 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
   .vitals .v-fan.stall { animation: none; }
   .vitals .v-volt-oor { animation: none; }
   .vitals .v-therm-crit { animation: none; }
+  .vitals .v-skel-line, .vitals .v-skel-badge { animation: none; }
   .vitals .v-therm:hover { transform: none; }
   .vitals .v-hbar-track i { transition: none; }
   .vitals .v-bar > i { transition: none; }

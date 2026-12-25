@@ -18,9 +18,9 @@ if (!defined('V_JOBCONTROL_DIR')) {
   define('V_JOBCONTROL_DIR', '/var/tmp/unraid-vitals');
 }
 
-/** Which lock file backs a job (all lockable jobs get one, collector included). */
+/** Which lock file backs a job (collector resolves to its own collector-run.lock — UNRAIDPLUG-227). */
 function v_job_lock(string $id): string {
-  return V_JOBCONTROL_DIR . '/' . $id . '.lock';
+  return v_job_lock_path($id);
 }
 
 /** Is the lock held right now? (flock probe via a third fd — non-blocking) */

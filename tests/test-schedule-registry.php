@@ -157,6 +157,18 @@ $cmdInj = v_sched_build_cmd('agents_disks', TEST_ENV);
 check(str_contains($cmdInj, '\$('), 'a $ in a config value is escaped — it cannot become command substitution');
 check(!str_contains($cmdInj, '";'), 'a config value cannot close its own quoting');
 
+// ============================ lock resolution (UNRAIDPLUG-227) ============
+// v_job_lock_path is the one source of truth for lock files. The collector
+// self-locks on collector-run.lock (PR #166); probes (v_job_lock/v_job_lock_held,
+// which feed the schedules panel's "running" badge) must resolve that same file,
+// and the wrapper must not flock it (double-flock starves the child).
+check(v_job_lock_path('collector') === V_JOBCONTROL_DIR . '/collector-run.lock',
+  'the collector lock resolves to the same collector-run.lock the collector writes, so the running badge reflects a live run');
+check(v_job_lock_path('checks') === V_JOBCONTROL_DIR . '/checks.lock',
+  'non-collector jobs keep their registry lock path (behavior unchanged)');
+check(v_job_lock_path('storage') !== v_job_lock_path('collector'),
+  'lock paths stay distinct per job so probes cannot cross-match');
+
 // ================================ reboot durability ======================
 resetBox();
 writeCfg('');

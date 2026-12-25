@@ -1,6 +1,9 @@
 # build output — never commit; the .txz ships via GitHub Releases
 dist/
 
+# build stamps VERSION into the payload only (src copy must never be committed)
+src/usr/local/emhttp/plugins/unraid-vitals/VERSION
+
 # node / editor noise
 node_modules/
 *.swp

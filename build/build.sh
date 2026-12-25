@@ -27,7 +27,16 @@ GITHUB="${AUTHOR}/${NAME}"
 ARCH="x86_64"
 BUILD="1"
 PKGNAME="${NAME}-${VERSION}-${ARCH}-${BUILD}"
-DIST="$ROOT/dist"
+DIST="${VITALS_DIST_DIR:-$ROOT/dist}"   # override only for tests
+
+# DIST feeds an rm -rf; only allow the default dist/ or somewhere under TMPDIR.
+TMP="${TMPDIR:-/tmp}"; TMP="${TMP%/}"
+DIST_C=$(realpath -m -- "$DIST"); ROOT_DIST_C=$(realpath -m -- "$ROOT/dist"); TMP_C=$(realpath -m -- "$TMP")
+case "$DIST_C" in
+  "$ROOT_DIST_C"|"$TMP_C"/*) ;;
+  *) echo "refusing unsafe VITALS_DIST_DIR=$DIST" >&2; exit 1 ;;
+esac
+[ "$DIST_C" != "$TMP_C" ] || { echo "refusing unsafe VITALS_DIST_DIR=$DIST" >&2; exit 1; }
 
 rm -rf "$DIST"
 mkdir -p "$DIST"
@@ -59,6 +68,8 @@ mkdir -p "$STAGE/usr/local/emhttp/plugins/$NAME"
 # flash drive hold a second copy of every dependency on every release.
 cp -r "$SRC/." "$STAGE/usr/local/emhttp/plugins/$NAME/"
 rm -rf "$STAGE/usr/local/emhttp/plugins/$NAME/agent/node_modules"
+# Stamp the release version into the payload only (read by include/health.php).
+printf '%s\n' "$VERSION" > "$STAGE/usr/local/emhttp/plugins/$NAME/VERSION"
 chmod +x "$STAGE/usr/local/emhttp/plugins/$NAME/scripts/"*.sh
 
 TXZ="$DIST/${PKGNAME}.txz"
@@ -82,7 +93,7 @@ sed -e "s|@VERSION@|$VERSION|g" \
     -e "s|@GITHUB@|$GITHUB|g" \
     -e "s|@PKGNAME@|$PKGNAME|g" \
     "$ROOT/build/plugin.plg.template" > "$PLG"
-cp "$PLG" "$ROOT/plugins/$NAME.plg"
+[ "${VITALS_SKIP_TRACKED_PLG:-}" = "1" ] || cp "$PLG" "$ROOT/plugins/$NAME.plg"
 
 # ---------------------------------------------------------------- checksums -
 (

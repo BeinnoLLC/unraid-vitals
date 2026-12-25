@@ -22,6 +22,20 @@ var KB_ASSET_BASE = ENDPOINT + '?action=kb_asset&f=';
 
 /* --------------------------------------------------------------- helpers */
 
+/* CSRF channel (UNRAIDPLUG-223 hardening). Unraid's global auto_prepend
+ * validates the standard csrf_token on POSTs and then strips it ($_POST
+ * ['csrf_token'] and the X-CSRF-Token header) before plugin code runs, so the
+ * server cannot require it. The server instead requires its own channel — the
+ * X-Vitals-CSRF header, which auto_prepend does not touch — carrying the real
+ * var.ini token, validated server-side with hash_equals. Every state-mutating
+ * POST must send vCsrfHeaders() AND keep the legacy csrf_token body field (so
+ * auto_prepend's own check still passes under either contract); read-only
+ * GETs are unaffected. window.__V_CSRF__ is seeded from the ?action=settings
+ * payload (and every data payload's csrf_token). */
+function vCsrfHeaders() {
+  return { 'X-Vitals-CSRF': window.__V_CSRF__ || '' };
+}
+
 function bytes(n, p) {
   if (n == null || n === '' || isNaN(n)) return '—';
   var u = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'], i = 0;
@@ -827,16 +841,16 @@ function useAction() {
     if (opts.confirm && !window.confirm(opts.confirm)) return;
     setBusy(function (b) { var n = merge(b, {}); n[target] = op; return n; });
     var body = new URLSearchParams({ op: op, target: target, csrf_token: window.__V_CSRF__ || '' });
-    fetch(ENDPOINT.replace('/ajax.php', '/actions.php'), { method: 'POST', body: body })
+    fetch(ENDPOINT.replace('/ajax.php', '/actions.php'), { method: 'POST', headers: vCsrfHeaders(), body: body })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         setBusy(function (b) { var n = merge(b, {}); delete n[target]; return n; });
-        if (!j || !j.ok) window.alert('Action failed: ' + ((j && j.error) || 'unknown error'));
+        if (!j || !j.ok) ToastBus.push({ kind: 'error', icon: 'fa-exclamation-triangle', title: 'Action failed', body: (j && j.error) || 'unknown error', ttl: 6000 });
         if (opts.onDone) opts.onDone(j);
       })
       .catch(function (e) {
         setBusy(function (b) { var n = merge(b, {}); delete n[target]; return n; });
-        window.alert('Action failed: ' + e.message);
+        ToastBus.push({ kind: 'error', icon: 'fa-exclamation-triangle', title: 'Action failed', body: e.message, ttl: 6000 });
       });
   };
   return [busy, run];
@@ -1012,7 +1026,14 @@ function tabFromHash(hash) {
 
 function App() {
   var s1 = useState(null), payload = s1[0], setPayload = s1[1];
-  var s2 = useState(360), range = s2[0], setRange = s2[1];
+  // P22-02: restore the last chosen time range before the first render so the
+  // charts never re-draw through a transient default, then persist each change.
+  var s2 = useState(function () {
+    try {
+      var v = parseInt(localStorage.getItem('unraid-vitals.range'), 10);
+      return [60, 360, 1440].indexOf(v) >= 0 ? v : 360;
+    } catch (e) { return 360; }
+  }), range = s2[0], setRange = s2[1];
   var s3 = useState(tabFromHash(window.location.hash)), tab = s3[0], setTab = s3[1];
   var s4 = useState('loading'), status = s4[0], setStatus = s4[1];
   var s5 = useState(null), daily = s5[0], setDaily = s5[1];
@@ -1021,13 +1042,14 @@ function App() {
   var s8 = useState(false), findingsOpen = s8[0], setFindingsOpen = s8[1];
   var s9 = useState([]), chartEvents = s9[0], setChartEvents = s9[1];
   var s10 = useState(null), settings = s10[0], setSettings = s10[1];
+  var s11 = useState(false), errored = s11[0], setErrored = s11[1];
 
   var load = function (force) {
     setStatus(function (s) { return s === 'loading' ? s : 'busy'; });
     fetch(ENDPOINT + '?action=' + (force ? 'refresh' : 'data'), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
-      .then(function (j) { if (j && j.ok) { setPayload(j); setStatus('ok'); } else setStatus('error'); })
-      .catch(function () { setStatus('error'); });
+      .then(function (j) { if (j && j.ok) { setPayload(j); setErrored(false); setStatus('ok'); } else { setErrored(true); setStatus('error'); } })
+      .catch(function () { setErrored(true); setStatus('error'); });
   };
 
   var loadFindings = function () {
@@ -1060,6 +1082,14 @@ function App() {
   }, []);
 
   var d = payload && payload.data;
+
+  // P22-07: a sample older than 3x the configured collector INTERVAL means the
+  // collector has stopped making progress — show a banner so the dashboard is
+  // not silently presenting history as live data.
+  // Gate on settings so a failed/late settings fetch can never fake a stale
+  // signal at the 1-minute default (false positive for INTERVAL > 1 users).
+  var intervalMin = settings ? (parseInt(settings.INTERVAL, 10) || 1) : null;
+  var stale = !!d && !!d.time && intervalMin !== null && age(d.time) > 3 * intervalMin * 60;
 
   // Dashboard poll cadence (default 10s) is user-configurable in Settings
   // and comes back on every payload as data.ui_refresh_seconds — re-arm the
@@ -1096,10 +1126,18 @@ function App() {
   }, []);
 
   useEffect(function () {
+    try { localStorage.setItem('unraid-vitals.range', String(range)); } catch (e) { }
+  }, [range]);
+
+  var loadSettings = function () {
     fetch(ENDPOINT + '?action=settings', { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (j) { if (j && j.cfg) setSettings(j.cfg); })
       .catch(function () { });
+  };
+
+  useEffect(function () {
+    loadSettings();
   }, []);
 
   // P15-04: event markers, refreshed on the same cadence as findings —
@@ -1144,6 +1182,39 @@ function App() {
     if (el && el.focus) el.focus();
   };
 
+  var tabsWrapRef = useRef(null);
+  // P161 edge fades: only meaningful when the strip actually overflows and at
+  // the right scroll edge, so measure and drive them from real state instead
+  // of painting them unconditionally.
+  useEffect(function () {
+    var wrap = tabsWrapRef.current;
+    if (!wrap) return;
+    var strip = wrap.querySelector('.v-tabs');
+    if (!strip) return;
+    var raf = null;
+    var measure = function () {
+      raf = null;
+      var overflowing = strip.scrollWidth > strip.clientWidth + 1;
+      var atStart = strip.scrollLeft <= 1;
+      var atEnd = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1;
+      wrap.className = 'v-tabs-wrap' +
+        (overflowing ? ' is-overflowing' : '') +
+        (overflowing && atStart ? ' is-at-start' : '') +
+        (overflowing && atEnd ? ' is-at-end' : '');
+    };
+    var schedule = function () { if (raf == null) raf = requestAnimationFrame(measure); };
+    var onScroll = function () { schedule(); };
+    var onResize = function () { schedule(); };
+    strip.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize);
+    measure();
+    return function () {
+      if (raf != null) cancelAnimationFrame(raf);
+      strip.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+    };
+  }, []);
+
   return h('div', null,
     h('div', { class: 'v-hero' },
       h('div', { class: 'v-hero-row' },
@@ -1171,18 +1242,30 @@ function App() {
               onClick: function () { setDrawerOpen(!drawerOpen); } },
               h('i', { class: 'fa fa-file-text-o', 'aria-hidden': 'true' }))))),
 
-      h('div', { class: 'v-tabs', role: 'tablist', 'aria-label': 'Vitals sections' },
-        TABS.map(function (t) {
-          return h('button', { key: t.id, id: 'v-tab-' + t.id, class: 'v-tab' + (tab === t.id ? ' on' : ''),
-            role: 'tab', 'aria-selected': tab === t.id ? 'true' : 'false', 'aria-controls': 'v-tabpanel',
-            tabindex: tab === t.id ? 0 : -1, 'aria-label': t.label,
-            onClick: function () { setTab(t.id); },
-            onKeyDown: function (e) { onTabKey(e, t.id); } },
-            h('i', { class: 'fa ' + t.icon, 'aria-hidden': 'true' }), h('span', null, t.label));
-        }))),
+      h('div', { class: 'v-tabs-wrap', ref: tabsWrapRef },
+        h('div', { class: 'v-tabs', role: 'tablist', 'aria-label': 'Vitals sections' },
+          TABS.map(function (t) {
+            return h('button', { key: t.id, id: 'v-tab-' + t.id, class: 'v-tab' + (tab === t.id ? ' on' : ''),
+              role: 'tab', 'aria-selected': tab === t.id ? 'true' : 'false', 'aria-controls': 'v-tabpanel',
+              tabindex: tab === t.id ? 0 : -1, 'aria-label': t.label,
+              onClick: function () { setTab(t.id); },
+              onKeyDown: function (e) { onTabKey(e, t.id); } },
+              h('i', { class: 'fa ' + t.icon, 'aria-hidden': 'true' }), h('span', null, t.label));
+          })))),
 
-    h('div', { class: 'v-body', id: 'v-tabpanel', role: 'tabpanel', 'aria-labelledby': 'v-tab-' + tab },
-      !d ? h('div', { class: 'v-panel' }, h('div', { class: 'v-empty' }, 'Loading…'))
+
+    h('div', { class: 'v-body', id: 'v-tabpanel', role: 'tabpanel', 'aria-labelledby': 'v-tab-' + tab,
+        'aria-busy': (status === 'loading' || status === 'busy') ? 'true' : 'false' },
+      d && stale ? h('div', { class: 'v-stale-banner', role: 'status' },
+        'Last sample ', ageLabel(d.time), ' — collector is not keeping up.') : null,
+      !d ? (errored
+        ? h('div', { class: 'v-panel' }, h('div', { class: 'v-error', role: 'alert' },
+            h('i', { class: 'fa fa-warning', 'aria-hidden': 'true' }),
+            h('span', null, 'Collection error — no data yet.'),
+            h('button', { class: 'v-btn', 'aria-disabled': status === 'busy' ? 'true' : 'false',
+              onClick: function () { if (status !== 'busy') load(true); } },
+              status === 'busy' ? 'Retrying…' : 'Retry')))
+        : h(SkeletonDashboard))
         : tab === 'dash'   ? h(DashTab,   props)
         : tab === 'array'  ? h(ArrayTab,  props)
         : tab === 'docker' ? h(DockerTab, props)
@@ -1194,12 +1277,38 @@ function App() {
         : tab === 'kb'     ? h(KbTab,     props)
         : tab === 'research' ? h(ResearchTab, {})
         : tab === 'cleanup' ? h(CleanupTab, {})
-        : tab === 'settings' ? h(SettingsTab, {}) : null),
+        : tab === 'settings' ? h(SettingsTab, { onSaved: loadSettings }) : null),
 
     h('div', { class: 'v-foot' },
       'unraid-vitals · samples retained on flash'),
     h(LogDrawer, { open: drawerOpen, onClose: function () { setDrawerOpen(false); } }),
     h(FindingsDrawer, { findings: findings, open: findingsOpen, onClose: function () { setFindingsOpen(false); } }));
+}
+
+/* ----------------------------------------------- loading skeleton (U164) */
+
+/* Placeholder that mirrors the dashboard's 8 stat cards + panel grid while
+   the first payload loads. Purely structural: no data, no text, marked
+   aria-hidden so screen readers only announce the surrounding status. */
+function SkeletonDashboard() {
+  var i, cards = [], panels = [];
+  for (i = 0; i < 8; i++) {
+    cards.push(h('div', { key: 'c' + i, class: 'v-card v-skel-card', 'aria-hidden': 'true' },
+      h('div', { class: 'v-skel-badge' }),
+      h('div', { class: 'v-skel-lines' },
+        h('div', { class: 'v-skel-line w45' }),
+        h('div', { class: 'v-skel-line w70' }))));
+  }
+  for (i = 0; i < 4; i++) {
+    panels.push(h('div', { key: 'p' + i, class: 'v-panel v-skel-panel', 'aria-hidden': 'true' },
+      h('div', { class: 'v-skel-line w30 v-skel-title' }),
+      h('div', { class: 'v-skel-line w90' }),
+      h('div', { class: 'v-skel-line w75' }),
+      h('div', { class: 'v-skel-line w60' })));
+  }
+  return h('div', null,
+    h('div', { class: 'v-cards v-cards-4' }, cards),
+    h('div', { class: 'v-grid' }, panels));
 }
 
 /* ------------------------------------------------------------ log drawer */
@@ -1940,12 +2049,12 @@ function SysTab(P) {
   useEffect(loadDiag, []);
   var trigBundle = function () {
     setDiagBusy('busy');
-    fetch(ENDPOINT + '?action=diag_bundle', { method: 'POST', body: new URLSearchParams({}) })
+    fetch(ENDPOINT + '?action=diag_bundle', { method: 'POST', headers: vCsrfHeaders(), body: new URLSearchParams({ csrf_token: window.__V_CSRF__ || '' }) })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         setDiagBusy('idle');
-        if (j && j.ok) window.alert('Diagnostics bundle created: ' + j.bundle + '\n(attach this file to your support post)');
-        else window.alert((j && j.error) || 'bundle failed');
+        if (j && j.ok) ToastBus.push({ kind: 'ok', icon: 'fa-file-archive-o', title: 'Diagnostics bundle created', body: j.bundle + '\n(attach this file to your support post)', ttl: 12000 });
+        else ToastBus.push({ kind: 'error', icon: 'fa-exclamation-triangle', title: 'Bundle failed', body: (j && j.error) || 'bundle failed', ttl: 6000 });
       })
       .catch(function () { setDiagBusy('idle'); });
   };
@@ -2216,7 +2325,7 @@ function ShareCommentCell(P) {
   var apply = function (comment) {
     setApplying(true);
     var body = new URLSearchParams({ share: P.share, comment: comment, csrf_token: window.__V_CSRF__ || '' });
-    fetch(ENDPOINT + '?action=apply_share_comment', { method: 'POST', body: body })
+    fetch(ENDPOINT + '?action=apply_share_comment', { method: 'POST', headers: vCsrfHeaders(), body: body })
       .then(function () { setApplying(false); })
       .catch(function () { setApplying(false); });
   };
@@ -2242,7 +2351,7 @@ function ShareCommentCell(P) {
   var generate = function () {
     setBusy(true);
     var body = new URLSearchParams({ share: P.share, csrf_token: window.__V_CSRF__ || '' });
-    fetch(ENDPOINT + '?action=gen_share_comment', { method: 'POST', body: body })
+    fetch(ENDPOINT + '?action=gen_share_comment', { method: 'POST', headers: vCsrfHeaders(), body: body })
       .then(function () { timerRef.current = setTimeout(poll, 6000); })
       .catch(function () { setBusy(false); });
   };
@@ -2292,7 +2401,7 @@ function PowerTab(P) {
     var v = parseFloat(priceInput);
     if (!(v > 0)) return;
     var body = new URLSearchParams({ PRICE_PER_KWH: String(v), csrf_token: (window.__V_CSRF__ || '') });
-    fetch(ENDPOINT + '?action=save_settings', { method: 'POST', body: body })
+    fetch(ENDPOINT + '?action=save_settings', { method: 'POST', headers: vCsrfHeaders(), body: body })
       .then(function (r) { return r.json(); })
       .then(function () { setJustSaved(true); setTimeout(function () { setJustSaved(false); }, 2000);
         fetch(ENDPOINT + '?action=energy_report', { cache: 'no-store' }).then(function (r) { return r.json(); })
@@ -2708,7 +2817,7 @@ function SmartSelfTestPanel() {
 
   var start = function (disk, type) {
     setBusy(disk);
-    fetch(ENDPOINT + '?action=smart_test_start', { method: 'POST', body: new URLSearchParams({ disk: disk, type: type }) })
+    fetch(ENDPOINT + '?action=smart_test_start', { method: 'POST', headers: vCsrfHeaders(), body: new URLSearchParams({ disk: disk, type: type, csrf_token: window.__V_CSRF__ || '' }) })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         setBusy(null);
@@ -2803,6 +2912,7 @@ function KbWorkspace() {
   var s3 = useState(null); var statusFilter = s3[0], setStatusFilter = s3[1];
   var s4 = useState(null); var editId = s4[0], setEditId = s4[1];
   var s5 = useState(''); var editText = s5[0], setEditText = s5[1];
+  var sEnt = useState(''); var entityInput = sEnt[0], setEntityInput = sEnt[1];
   var s6 = useState(null); var mergeInto = s6[0], setMergeInto = s6[1];
   var s7 = useState(''); var msg = s7[0], setMsg = s7[1];
   var s8 = useState('idle'); var busy = s8[0], setBusy = s8[1];
@@ -2813,13 +2923,16 @@ function KbWorkspace() {
              (view === 'events' && statusFilter ? '&status=' + encodeURIComponent(statusFilter) : '');
     fetch(ENDPOINT + '?action=kb_curate_list' + qs, { cache: 'no-store' })
       .then(function (r) { return r.json(); })
-      .then(function (j) { if (j && j.ok) setData(j); });
+      .then(function (j) { if (j && j.ok) setData(j); })
+      .catch(function () { setData({ error: 'Failed to load curation data.' }); });
   };
   useEffect(load, [view, kindFilter, statusFilter]);
 
   var act = function (action, body, after) {
     setBusy('busy');
-    fetch(ENDPOINT + '?action=' + action, { method: 'POST', body: new URLSearchParams(body) })
+    var p = new URLSearchParams(body);
+    p.set('csrf_token', window.__V_CSRF__ || '');
+    fetch(ENDPOINT + '?action=' + action, { method: 'POST', headers: vCsrfHeaders(), body: p })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         setBusy('idle');
@@ -2848,12 +2961,13 @@ function KbWorkspace() {
       h('a', { class: 'v-btn xs v-ml-sm', href: ENDPOINT + '?action=kb_export' }, 'Export KB')),
     msg ? h('div', { class: 'v-empty', 'aria-live': 'polite' }, msg) : null,
     newLessonOpen ? h('div', { class: 'v-mb-lg' },
-      h('input', { class: 'v-input v-mb-xs', 'aria-label': 'Entity', placeholder: 'entity (disk name, container, "system"…)', value: editText, onInput: function (e) { setEditText(e.target.value); } }),
-      h('textarea', { class: 'v-input v-mb-xs', 'aria-label': 'Lesson text', rows: 2, placeholder: 'your lesson text', onInput: function (e) { setEditText(e.target.value); } }),
+      h('input', { class: 'v-input v-mb-xs', 'aria-label': 'Entity', placeholder: 'entity (disk name, container, "system"…)', value: entityInput, onInput: function (e) { setEntityInput(e.target.value); } }),
+      h('textarea', { class: 'v-input v-mb-xs', 'aria-label': 'Lesson text', rows: 2, placeholder: 'your lesson text', value: editText, onInput: function (e) { setEditText(e.target.value); } }),
       h('button', { class: 'v-btn xs', disabled: busy !== 'idle', onClick: function () {
-        act('kb_lesson_manual', { entity: editText, text: editText }, function () { setEditText(''); setNewLessonOpen(false); });
+        act('kb_lesson_manual', { entity: entityInput, text: editText }, function () { setEntityInput(''); setEditText(''); setNewLessonOpen(false); });
       } }, 'Save manual lesson')) : null,
     !data ? h('div', { class: 'v-empty' }, 'Loading…')
+      : data.error ? h('div', { class: 'v-empty' }, data.error)
       : view === 'events'
         ? h(Table, null,
           h('tr', null, h('th', null, 'When'), h('th', null, 'Kind'), h('th', null, 'Entity'), h('th', null, 'Severity'), h('th', null, 'Status'), h('th', null, 'Summary')),
@@ -2887,7 +3001,11 @@ function KbWorkspace() {
                   ' ',
                   mergeInto === null ? h('button', { class: 'v-btn xs', onClick: function () { setMergeInto(l.id); } }, 'Merge into…')
                     : h('select', { class: 'v-select', 'aria-label': 'Merge target lesson', onChange: function (e) {
-                        if (e.target.value && e.target.value !== String(l.id)) act('kb_lesson_merge', { id: l.id, into: e.target.value });
+                        if (e.target.value && e.target.value !== String(l.id)) {
+                          if (window.confirm('Merge lesson #' + l.id + ' into #' + e.target.value + '?')) {
+                            act('kb_lesson_merge', { id: l.id, into: e.target.value });
+                          }
+                        }
                         setMergeInto(null);
                       } },
                       h('option', { value: '' }, 'target lesson…'),
@@ -2931,7 +3049,8 @@ function KbTab() {
     if (tag) qs += '&tag=' + encodeURIComponent(tag);
     fetch(ENDPOINT + '?action=kb_recent' + qs, { cache: 'no-store' })
       .then(function (r) { return r.json(); })
-      .then(function (j) { if (j && j.ok) { setResults(j.docs || []); setTopics(j.topics || []); setSevCounts(j.severity_counts || {}); setTagCounts(j.tag_counts || {}); } });
+      .then(function (j) { if (j && j.ok) { setResults(j.docs || []); setTopics(j.topics || []); setSevCounts(j.severity_counts || {}); setTagCounts(j.tag_counts || {}); } })
+      .catch(function () { setResults([]); setTopics([]); setSevCounts({}); setTagCounts({}); });
   };
   useEffect(function () { loadRecent(sevFilter, tagFilter); }, [sevFilter, tagFilter]);
 
@@ -3013,7 +3132,8 @@ function KbTab() {
               })) : null,
             h('div', { class: 'v-kb-doc-body' + (doc.kind === 'report' || doc.kind === 'study' ? ' v-kb-doc-rich' : '') },
               renderMd(doc.content)));
-        })));
+        })),
+    h(KbWorkspace, {}));
 }
 
 /* --------------------------------------------------------------- research */
@@ -3082,7 +3202,7 @@ function ResearchTab() {
   var retryJob = function (id) {
     setRetryBusy(true);
     var body = new URLSearchParams({ id: String(id), csrf_token: window.__V_CSRF__ || '' });
-    fetch(ENDPOINT + '?action=research_retry', { method: 'POST', body: body })
+    fetch(ENDPOINT + '?action=research_retry', { method: 'POST', headers: vCsrfHeaders(), body: body })
       .then(function (r) { return r.json(); })
       .then(function (j) { setRetryBusy(false); if (j && j.ok) { loadJobs(); openJob(id); } })
       .catch(function () { setRetryBusy(false); });
@@ -3103,7 +3223,7 @@ function ResearchTab() {
     setSubmitting(true);
     // Free text only — the planner decides how the job runs.
     var body = new URLSearchParams({ prompt: prompt, csrf_token: window.__V_CSRF__ || '' });
-    fetch(ENDPOINT + '?action=research_ask', { method: 'POST', body: body })
+    fetch(ENDPOINT + '?action=research_ask', { method: 'POST', headers: vCsrfHeaders(), body: body })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         setSubmitting(false);
@@ -3311,8 +3431,8 @@ function CleanupTab() {
 
   var moverStart = function () {
     setMoverState('starting');
-    var body = new URLSearchParams({ confirm_parity: moveParityConfirm ? 'yes' : '' });
-    fetch(ENDPOINT + '?action=mover_start', { method: 'POST', body: body })
+    var body = new URLSearchParams({ confirm_parity: moveParityConfirm ? 'yes' : '', csrf_token: window.__V_CSRF__ || '' });
+    fetch(ENDPOINT + '?action=mover_start', { method: 'POST', headers: vCsrfHeaders(), body: body })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         setMoverState(j && j.ok ? 'started' : (j && j.confirm_required ? 'confirm' : 'error'));
@@ -3323,7 +3443,7 @@ function CleanupTab() {
   };
   var moverStop = function () {
     setMoverState('stopping');
-    fetch(ENDPOINT + '?action=mover_stop', { method: 'POST', body: new URLSearchParams({}) })
+    fetch(ENDPOINT + '?action=mover_stop', { method: 'POST', headers: vCsrfHeaders(), body: new URLSearchParams({ csrf_token: window.__V_CSRF__ || '' }) })
       .then(function (r) { return r.json(); })
       .then(function () { setMoverState('idle'); reloadMover(); })
       .catch(function () { setMoverState('error'); });
@@ -3354,8 +3474,8 @@ function CleanupTab() {
   var doApply = function () {
     if (!preview || !preview.data) return;
     setApplyState('applying');
-    var body = new URLSearchParams({ preview_id: preview.data.preview_id, confirm2: confirm2 ? 'yes' : '' });
-    fetch(ENDPOINT + '?action=cleanup_apply', { method: 'POST', body: body })
+    var body = new URLSearchParams({ preview_id: preview.data.preview_id, confirm2: confirm2 ? 'yes' : '', csrf_token: window.__V_CSRF__ || '' });
+    fetch(ENDPOINT + '?action=cleanup_apply', { method: 'POST', headers: vCsrfHeaders(), body: body })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         setApplyState('idle');
@@ -3506,8 +3626,8 @@ function SchedulesPanel() {
 
   var toggleJob = function (id, enabled) {
     setActState('saving');
-    fetch(ENDPOINT + '?action=save_settings', { method: 'POST',
-      body: new URLSearchParams(Object.fromEntries([['csrf_token', ''],
+    fetch(ENDPOINT + '?action=save_settings', { method: 'POST', headers: vCsrfHeaders(),
+      body: new URLSearchParams(Object.fromEntries([['csrf_token', window.__V_CSRF__ || ''],
         ['SCHED_' + id.toUpperCase() + '_ENABLED', enabled ? '1' : '0']])) })
       .then(function (r) { return r.json(); })
       .then(function (j) {
@@ -3518,8 +3638,8 @@ function SchedulesPanel() {
   };
   var runNow = function (id, force) {
     setActState('running');
-    fetch(ENDPOINT + '?action=job_run', { method: 'POST',
-      body: new URLSearchParams({ job: id, force: force ? 'yes' : '' }) })
+    fetch(ENDPOINT + '?action=job_run', { method: 'POST', headers: vCsrfHeaders(),
+      body: new URLSearchParams({ job: id, force: force ? 'yes' : '', csrf_token: window.__V_CSRF__ || '' }) })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         setActState('idle');
@@ -3577,7 +3697,7 @@ function BackupsPanel() {
   useEffect(load, []);
   var runNow = function () {
     setState('backing');
-    fetch(ENDPOINT + '?action=backup_run', { method: 'POST', body: new URLSearchParams({}) })
+    fetch(ENDPOINT + '?action=backup_run', { method: 'POST', headers: vCsrfHeaders(), body: new URLSearchParams({ csrf_token: window.__V_CSRF__ || '' }) })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         setState('idle');
@@ -3588,7 +3708,7 @@ function BackupsPanel() {
   };
   var restore = function (f) {
     setState('restoring');
-    fetch(ENDPOINT + '?action=backup_restore', { method: 'POST', body: new URLSearchParams({ file: f }) })
+    fetch(ENDPOINT + '?action=backup_restore', { method: 'POST', headers: vCsrfHeaders(), body: new URLSearchParams({ file: f, csrf_token: window.__V_CSRF__ || '' }) })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         setState('idle'); setConfirmRestore(null);
@@ -3598,7 +3718,7 @@ function BackupsPanel() {
   };
   var bundle = function () {
     setState('bundling');
-    fetch(ENDPOINT + '?action=backup_bundle', { method: 'POST', body: new URLSearchParams({}) })
+    fetch(ENDPOINT + '?action=backup_bundle', { method: 'POST', headers: vCsrfHeaders(), body: new URLSearchParams({ csrf_token: window.__V_CSRF__ || '' }) })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         setState('idle');
@@ -3641,7 +3761,7 @@ function BackupsPanel() {
     confirmRestore ? h('div', { class: 'v-empty' }, 'Restoring replaces the live DB (a pre-restore backup is taken automatically). Click Confirm restore again.') : null);
 }
 
-function SettingsTab() {
+function SettingsTab(P) { var onSaved = P && P.onSaved;
   var s1 = useState(null), cfg = s1[0], setCfg = s1[1];
   var s2 = useState(null), meta = s2[0], setMeta = s2[1];
   var s3 = useState('idle'), saveState = s3[0], setSaveState = s3[1];
@@ -3711,10 +3831,10 @@ function SettingsTab() {
 
   var save = function () {
     setSaveState('saving');
-    var body = new URLSearchParams(merge(cfg, { csrf_token: meta.csrf_token }));
-    fetch(ENDPOINT + '?action=save_settings', { method: 'POST', body: body })
+    var body = new URLSearchParams(merge(cfg, { csrf_token: window.__V_CSRF__ || meta.csrf_token || '' }));
+    fetch(ENDPOINT + '?action=save_settings', { method: 'POST', headers: vCsrfHeaders(), body: body })
       .then(function (r) { return r.json(); })
-      .then(function (j) { setSaveState(j && j.ok ? 'saved' : 'error'); if (j && j.ok) reload();
+      .then(function (j) { setSaveState(j && j.ok ? 'saved' : 'error'); if (j && j.ok) { reload(); if (onSaved) onSaved(); }
         setTimeout(function () { setSaveState('idle'); }, 2500); })
       .catch(function () { setSaveState('error'); });
   };
@@ -3868,4 +3988,3 @@ function SettingsTab() {
 
 if (mountEl) render(h('div', null, h(App), h(ToastStack)), mountEl);
 })();
-    h(KbWorkspace, {})
