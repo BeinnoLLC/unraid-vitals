@@ -34,7 +34,7 @@ env:
 jobs:
   security:
     name: security (gitleaks + trivy)
-    runs-on: ${{ fromJSON(vars.SCAN_RUNS_ON || '["ubuntu-latest"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
