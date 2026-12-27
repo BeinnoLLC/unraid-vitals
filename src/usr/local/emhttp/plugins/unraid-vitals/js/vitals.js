@@ -1227,13 +1227,14 @@ function App() {
               onClick: function () { setTab(t.id); },
               onKeyDown: function (e) { onTabKey(e, t.id); } },
               h('i', { class: 'fa ' + t.icon, 'aria-hidden': 'true' }), h('span', null, t.label));
-          })))),
+          }))),
+          d && stale ? h('div', { class: 'v-stale-banner', role: 'status' },
+            'Last sample ', ageLabel(d.time), ' — collector is not keeping up.',
+            h('button', { type: 'button', class: 'v-stale-link', onClick: function () { setTab('settings'); } }, 'Check collector')) : null),
 
 
     h('div', { class: 'v-body', id: 'v-tabpanel', role: 'tabpanel', 'aria-labelledby': 'v-tab-' + tab,
         'aria-busy': (status === 'loading' || status === 'busy') ? 'true' : 'false' },
-      d && stale ? h('div', { class: 'v-stale-banner', role: 'status' },
-        'Last sample ', ageLabel(d.time), ' — collector is not keeping up.') : null,
       !d ? (errored
         ? h('div', { class: 'v-panel' }, h('div', { class: 'v-error', role: 'alert' },
             h('i', { class: 'fa fa-warning', 'aria-hidden': 'true' }),
