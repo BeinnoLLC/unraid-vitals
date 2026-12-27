@@ -1,6 +1,7 @@
 # Security checks: secret scan (gitleaks) and dependency / filesystem vulnerability
-# scan (Trivy). Runs ONLY on Hazem's self-hosted runners (proxmox-ubuntu-runner),
-# never on GitHub-hosted runners.
+# scan (Trivy). This repository is public, so it runs on GitHub's own runners (free for
+# public repositories). The organisation's runners do not take jobs from public
+# repositories, because a pull request from anyone could then run code on them.
 #
 # Non-blocking by design: every scan step uses continue-on-error, so findings are
 # reported in the job log / job summary but never fail a PR. Do not add this
@@ -33,7 +34,7 @@ env:
 jobs:
   security:
     name: security (gitleaks + trivy)
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: ${{ fromJSON(vars.SCAN_RUNS_ON || '["ubuntu-latest"]') }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
