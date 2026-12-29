@@ -788,6 +788,8 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
   background: color-mix(in srgb, var(--v-bad) 8%, transparent);
 }
 .vitals .v-error .v-btn { min-width: 96px; }
+/* UNRAIDPLUG-166 review: a long unbroken first-load server message wraps. */
+.vitals .v-error .v-load-msg { overflow-wrap: anywhere; min-width: 0; }
 .vitals .v-panel .v-error { border: 0; padding: 0; background: none; }
 /* UNRAIDPLUG-166: the sticky hero is shifted down to --v-hero-top while the page
    starts above it, and it then covers the first rows of the no-data panel.

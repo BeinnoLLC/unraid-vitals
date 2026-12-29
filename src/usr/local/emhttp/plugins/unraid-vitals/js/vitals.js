@@ -84,6 +84,13 @@ function loadFailureText(status, body, err) {
   return where + (msg ? ': ' + msg : ': request failed') + '.';
 }
 
+/* UNRAIDPLUG-166: longest a data load may take before it fails as a normal
+   error. The forced refresh (?action=refresh) runs v_collect(): a chain of
+   sequential shell calls capped at 5-30 s each, plus per-VM and per-image loops
+   with no fixed cap (collect.php v_vm_storage, v_vms). 180 s leaves headroom
+   above that; it is a judgement, not a measured maximum. */
+var REQUEST_TIMEOUT_MS = 180000;
+
 /* UNRAIDPLUG-166 review: data loads can finish out of order. Each request takes
    a number when it starts; a result is applied only if its number is newer than
    the newest result already applied. An older result that arrives later is
@@ -1095,19 +1102,35 @@ function App() {
   var s14 = useState(function () { return loadSequencer(); }), seqRef = s14[0];
 
   var load = function (force, manual) {
-    var seq = seqRef, id = seq.begin(), done = false;
+    var seq = seqRef;
+    // A background poll never overlaps a request still in flight, so a slow
+    // response cannot pile up polls behind it. A click always goes through.
+    if (!manual && !seq.idle()) return;
+    var id = seq.begin(), done = false, ctl = null, timer = null;
+    if (typeof AbortController === 'function') ctl = new AbortController();
     if (manual) setRetrying(true);
     setStatus(function (s) { return s === 'loading' ? s : 'busy'; });
     var settle = function (ok, reason, body) {
       if (done) return;
       done = true;
+      clearTimeout(timer);
       if (seq.settle(id, ok ? 'ok' : 'error')) {
         if (ok) { setPayload(body); setErrored(false); setLoadErr(null); }
         else { setErrored(true); setLoadErr(reason); }
       }
-      if (seq.idle()) { setStatus(seq.outcome); setRetrying(false); }
+      // Retrying clears when the clicked request itself finishes, not when the
+      // whole queue drains, so a slow poll can never leave it stuck on.
+      if (manual) setRetrying(false);
+      if (seq.idle()) setStatus(seq.outcome);
     };
-    fetch(ENDPOINT + '?action=' + (force ? 'refresh' : 'data'), { cache: 'no-store' })
+    // A hung request must end as a normal error, or polling and status stay stuck.
+    timer = setTimeout(function () {
+      settle(false, loadFailureText(0, undefined, { message: 'no response after ' + (REQUEST_TIMEOUT_MS / 1000) + ' s' }));
+      if (ctl) ctl.abort();
+    }, REQUEST_TIMEOUT_MS);
+    var opts = { cache: 'no-store' };
+    if (ctl) opts.signal = ctl.signal;
+    fetch(ENDPOINT + '?action=' + (force ? 'refresh' : 'data'), opts)
       .then(function (r) {
         return r.text().then(function (text) {
           var body;
@@ -1356,7 +1379,7 @@ function App() {
         ? h('div', { class: 'v-panel v-load-error' }, h('div', { class: 'v-error', role: 'alert' },
             h('i', { class: 'fa fa-warning', 'aria-hidden': 'true' }),
             h('span', null, 'Collection error — no data yet.'),
-            h('span', null, loadErr || 'Request failed.'),
+            h('span', { class: 'v-load-msg' }, loadErr || 'Request failed.'),
             h('button', { class: 'v-btn', 'aria-disabled': status === 'busy' ? 'true' : 'false',
               onClick: function () { if (status !== 'busy') load(true, true); } },
               retrying ? 'Retrying…' : 'Retry')))

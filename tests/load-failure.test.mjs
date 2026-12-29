@@ -72,7 +72,7 @@ test('server text is returned as plain text, never interpreted as HTML', () => {
 });
 
 test('the empty-state panel shows the failure reason next to the title', () => {
-  assert.match(src, /h\('span', null, 'Collection error \u2014 no data yet\.'\),\s*h\('span', null, loadErr \|\| 'Request failed\.'\)/,
+  assert.match(src, /h\('span', null, 'Collection error \u2014 no data yet\.'\),\s*h\('span', \{ class: 'v-load-msg' \}, loadErr \|\| 'Request failed\.'\)/,
     'the error panel must render the loadErr text beneath the Collection error line');
 });
 
@@ -122,4 +122,10 @@ test('the first-load error panel Retry behaves like the banner: Retrying only af
   assert.match(m[0], /'aria-disabled': status === 'busy'/, 'panel Retry must use aria-disabled');
   assert.doesNotMatch(m[0], /\bdisabled: /, 'panel Retry must not use the disabled attribute');
   assert.doesNotMatch(m[0], /status === 'busy' \? 'Retrying/, 'panel must not label Retrying from status alone');
+});
+
+test('the first-load panel message wraps long unbroken text (overflow-wrap: anywhere)', () => {
+  const css = readFileSync(new URL('../src/usr/local/emhttp/plugins/unraid-vitals/css/vitals.css', import.meta.url), 'utf8');
+  assert.match(css, /\.vitals \.v-error \.v-load-msg \{[^}]*overflow-wrap: anywhere;/,
+    'the panel message must carry overflow-wrap: anywhere');
 });
