@@ -146,3 +146,23 @@ test('the rail rules live in the max-width 1023px block (harmless above 900px: f
   assert.match(block[0], /\.vitals \.v-tabs \{[\s\S]*?flex-wrap: nowrap/);
   assert.match(block[0], /\.vitals \.v-tabs-wrap\.is-overflowing:not\(\.is-at-start\)::before/);
 });
+
+test('a resize or rotation brings the active tab back into view, moving only the strip', () => {
+  const reveal = shippedRevealTab();
+  // The resize listener must reveal the .on tab on the strip itself.
+  const handler = src.match(/var onResize = function \(\) \{([\s\S]*?)\n    \};/);
+  assert.ok(handler, 'resize handler is missing');
+  assert.match(handler[1], /revealTab\(strip, strip\.querySelector\('\.v-tab\.on'\)\)/,
+    'resize must reveal the active tab');
+  assert.doesNotMatch(handler[1], /scrollIntoView|window\.scrollTo|scrollBy/,
+    'resize must never scroll the page');
+
+  // Behaviour: after a rotation shrinks the strip, the active tab is clipped
+  // at the right; the reveal the handler runs brings it back clear of the fade.
+  const strip = fakeStrip(0, 300, 0);
+  const active = fakeTab(strip, 420, 110, 0); // content 420..530 on a 300px strip
+  reveal(strip, active);
+  const r = active.getBoundingClientRect();
+  assert.equal(r.right, 300 - 34, 'active tab sits just inside the right fade after resize');
+  assert.ok(strip.scrollLeft > 0, 'only the strip scrolled');
+});
