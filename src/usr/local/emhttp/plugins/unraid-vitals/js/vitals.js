@@ -1224,7 +1224,12 @@ function App() {
     };
     var schedule = function () { if (raf == null) raf = requestAnimationFrame(measure); };
     var onScroll = function () { schedule(); };
-    var onResize = function () { schedule(); };
+    // A resize or rotation changes which part of the rail is visible, so
+    // keep the active tab in view too. revealTab() moves only the strip.
+    var onResize = function () {
+      revealTab(strip, strip.querySelector('.v-tab.on'));
+      schedule();
+    };
     strip.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize);
     measure();
