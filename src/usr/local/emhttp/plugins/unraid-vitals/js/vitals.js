@@ -1280,7 +1280,7 @@ function App() {
               h('i', { class: 'fa ' + t.icon, 'aria-hidden': 'true' }), h('span', null, t.label));
           }))),
           d && stale ? h('div', { class: 'v-stale-banner', role: 'status' },
-            'Last sample ', ageLabel(d.time), ' — collector is not keeping up.',
+            'Last sample at ' + ts(d.time) + ' (' + ageLabel(d.time) + ') — collector is not keeping up.',
             h('button', { type: 'button', class: 'v-stale-link', onClick: function () { selectTab('settings'); } }, 'Check collector')) : null),
 
 
