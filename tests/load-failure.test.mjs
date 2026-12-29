@@ -114,3 +114,12 @@ test('failure text is never written as HTML', () => {
   const loadBlock = src.slice(loadStart, src.indexOf('var loadFindings', loadStart));
   assert.doesNotMatch(loadBlock, /innerHTML|dangerouslySetInnerHTML|insertAdjacentHTML/);
 });
+
+test('the first-load error panel Retry behaves like the banner: Retrying only after a click', () => {
+  const m = src.match(/h\('div', \{ class: 'v-panel v-load-error' \}[\s\S]*?retrying \? 'Retrying\u2026' : 'Retry'\)\)\)/);
+  assert.ok(m, 'first-load panel must render its Retry button from the retrying flag');
+  assert.match(m[0], /if \(status !== 'busy'\) load\(true, true\);/, 'panel Retry must pass manual=true');
+  assert.match(m[0], /'aria-disabled': status === 'busy'/, 'panel Retry must use aria-disabled');
+  assert.doesNotMatch(m[0], /\bdisabled: /, 'panel Retry must not use the disabled attribute');
+  assert.doesNotMatch(m[0], /status === 'busy' \? 'Retrying/, 'panel must not label Retrying from status alone');
+});

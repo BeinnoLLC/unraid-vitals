@@ -1358,8 +1358,8 @@ function App() {
             h('span', null, 'Collection error — no data yet.'),
             h('span', null, loadErr || 'Request failed.'),
             h('button', { class: 'v-btn', 'aria-disabled': status === 'busy' ? 'true' : 'false',
-              onClick: function () { if (status !== 'busy') load(true); } },
-              status === 'busy' ? 'Retrying…' : 'Retry')))
+              onClick: function () { if (status !== 'busy') load(true, true); } },
+              retrying ? 'Retrying…' : 'Retry')))
         : h(SkeletonDashboard))
         : tab === 'dash'   ? h(DashTab,   props)
         : tab === 'array'  ? h(ArrayTab,  props)
