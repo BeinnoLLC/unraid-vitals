@@ -460,10 +460,12 @@ Background `var(--v-surface)` (`:478`), like the modal (UV1, fixed). Same dialog
 modal: no Escape, focus trap or `role="dialog"` (UV8).
 
 ### Toasts (`ToastStack()` :2739, `.v-toast*` :982-1000)
-Bottom-right stack, z 1000, 3px left border by kind (`-success` ok, `-warn` bad, `-info` accent),
-whole card clickable. The background is the opaque `--v-surface` (`:985`; UV2, fixed), like the
-chart `⋮` popover (`.v-chart-menu`, `:753`). The toast is not announced: no
-`role="status"`/`aria-live` (UV10).
+Bottom-centre snackbar stack, z 1000, 3px left border by kind (`-ok`/`-success` ok, `-error`/`-warn`
+bad, `-info` accent). Every `useAction` result (Docker and VM controls) shows one snackbar naming the
+target and outcome (`<target>: <verb> succeeded|failed`). Each snackbar auto-dismisses after 5s and has
+a `×` close button; clickable toasts use a real button for their action. The background is the opaque
+`--v-surface` (UV2, fixed), like the chart `⋮` popover (`.v-chart-menu`). The stack is announced:
+`role="status"`, `aria-live="polite"` (UV10). Do not use `window.alert`.
 
 ### Charts: uPlot (`Chart()` :439, css :726-780)
 Props: `series[{name,color,points}]`, `height` (150–220, per call site), `area` (canvas
