@@ -1311,7 +1311,7 @@ function App() {
     h('div', { class: 'v-body', id: 'v-tabpanel', role: 'tabpanel', 'aria-labelledby': 'v-tab-' + tab,
         'aria-busy': (status === 'loading' || status === 'busy') ? 'true' : 'false' },
       !d ? (errored
-        ? h('div', { class: 'v-panel' }, h('div', { class: 'v-error', role: 'alert' },
+        ? h('div', { class: 'v-panel v-load-error' }, h('div', { class: 'v-error', role: 'alert' },
             h('i', { class: 'fa fa-warning', 'aria-hidden': 'true' }),
             h('span', null, 'Collection error — no data yet.'),
             h('span', null, loadErr || 'Request failed.'),

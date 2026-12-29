@@ -789,6 +789,10 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
 }
 .vitals .v-error .v-btn { min-width: 96px; }
 .vitals .v-panel .v-error { border: 0; padding: 0; background: none; }
+/* UNRAIDPLUG-166: the sticky hero is shifted down to --v-hero-top while the page
+   starts above it, and it then covers the first rows of the no-data panel.
+   Reserve the same offset above the panel (only in the no-data state). */
+.vitals .v-body > .v-load-error { margin-top: var(--v-hero-top); }
 
 /* Stale-data banner (UNRAIDPLUG-165) — soft warn tint above the cards. */
 .vitals .v-stale-banner {
