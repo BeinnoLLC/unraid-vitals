@@ -939,14 +939,17 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
   .vitals .v-panel { padding: 14px 15px; }
   /* P22-03: on narrow screens the hero tabs strip becomes its own horizontally
      scrollable rail with edge fades, instead of wrapping to two rows. One
-     media block sets scrollbar + padding for the rail. */
+     media block sets scrollbar + padding for the rail. No scroll-snap: snap
+     pulled the strip to scrollLeft 8 against the hero's 8px padding, which
+     lit the left fade at the start (UNRAIDPLUG-161). revealTab() in vitals.js
+     keeps the active tab in view by moving the strip only. */
   .vitals .v-tabs {
     flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain;
     scrollbar-width: none; -ms-overflow-style: none; padding-bottom: 0;
-    scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch;
+    -webkit-overflow-scrolling: touch;
   }
   .vitals .v-tabs::-webkit-scrollbar { display: none; }
-  .vitals .v-tab { flex: 0 0 auto; scroll-snap-align: start; white-space: nowrap; }
+  .vitals .v-tab { flex: 0 0 auto; white-space: nowrap; }
   .vitals .v-tabs-wrap.is-overflowing:not(.is-at-start)::before { display: block; }
   .vitals .v-tabs-wrap.is-overflowing:not(.is-at-end)::after { display: block; }
 
@@ -962,8 +965,8 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
   .vitals .v-hero-row { padding: 10px 12px; gap: 8px 12px; }
   .vitals .v-title h2 { font-size: 20px; }
   .vitals .v-logo { width: 32px; height: 32px; font-size: 15px; }
-  .vitals .v-tab { padding: 9px 12px; gap: 0; }
-  .vitals .v-tab span { display: none; }
+  /* Labels stay visible on phones (UNRAIDPLUG-161): the rail scrolls instead. */
+  .vitals .v-tab { padding: 9px 12px; }
   .vitals .v-tab i { font-size: 16px; }
   .vitals .v-panel, .vitals .v-card { padding: 12px 13px; }
   .vitals .v-panel h3 { flex-wrap: wrap; }
