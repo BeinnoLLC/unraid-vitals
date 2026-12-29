@@ -2871,9 +2871,11 @@ function SmartSelfTestPanel() {
 var ToastBus = (function () {
   var items = [];
   var listeners = [];
+  // A pushed item with a `key` replaces any live item carrying the same key, so
+  // a repeated preview cannot stack; the replaced item's timer is a no-op later.
   function push(t) {
     var item = Object.assign({ kind: 'info', ttl: 5000, at: Date.now() }, t);
-    items = items.concat([item]);
+    items = items.filter(function (x) { return item.key === undefined || x.key !== item.key; }).concat([item]);
     emit();
     if (item.ttl > 0) setTimeout(function () { dismiss(item); }, item.ttl);
   }
@@ -2885,14 +2887,15 @@ var ToastBus = (function () {
 
 function showEventToast(e) {
   ToastBus.push({ kind: 'info', icon: 'fa-clock-o', title: e.label || 'Event',
-    body: new Date(e.t * 1000).toLocaleString(), ttl: 5000 });
+    body: new Date(e.t * 1000).toLocaleString(), ttl: 0, key: 'preview:event' });
 }
 
 // Knowledge-base entry preview (was window.alert). Snackbars are short, so the
-// body is the opening of the entry; the full text stays in the KB tab.
+// body is the opening of the entry; the full text stays in the KB tab. ttl 0:
+// stays until the user presses ×; a new preview replaces the previous one.
 function showDocToast(doc) {
   ToastBus.push({ kind: 'info', icon: 'fa-book', title: doc ? (doc.title || 'Knowledge base') : 'Knowledge base',
-    body: doc ? String(doc.content || '').slice(0, 300) : 'Entry not found.', ttl: 5000 });
+    body: doc ? String(doc.content || '').slice(0, 300) : 'Entry not found.', ttl: 0, key: 'preview:doc' });
 }
 
 function ToastStack() {

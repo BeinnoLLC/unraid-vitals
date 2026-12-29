@@ -462,8 +462,10 @@ modal: no Escape, focus trap or `role="dialog"` (UV8).
 ### Toasts (`ToastStack()` :2739, `.v-toast*` :982-1000)
 Bottom-centre snackbar stack, z 1000, 3px left border by kind (`-ok`/`-success` ok, `-error`/`-warn`
 bad, `-info` accent). Every `useAction` result (Docker and VM controls) shows one snackbar naming the
-target and outcome (`<target>: <verb> succeeded|failed`). Each snackbar auto-dismisses after 5s and has
-a `×` close button; clickable toasts use a real button for their action. The background is the opaque
+target and outcome (`<target>: <verb> succeeded|failed`). Action snackbars auto-dismiss after 5s. Content
+previews (knowledge-base entry, timeline event) use `ttl: 0`: they stay until the `×` is pressed, and a new
+preview of the same kind replaces the open one (`key: preview:doc|preview:event`), so repeated clicks never
+stack. Every snackbar has a `×` close button; clickable toasts use a real button for their action. The background is the opaque
 `--v-surface` (UV2, fixed), like the chart `⋮` popover (`.v-chart-menu`). The stack is announced:
 `role="status"`, `aria-live="polite"` (UV10). Do not use `window.alert`.
 
