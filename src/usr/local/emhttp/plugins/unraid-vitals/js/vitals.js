@@ -84,6 +84,28 @@ function loadFailureText(status, body, err) {
   return where + (msg ? ': ' + msg : ': request failed') + '.';
 }
 
+/* UNRAIDPLUG-166 review: data loads can finish out of order. Each request takes
+   a number when it starts; a result is applied only if its number is newer than
+   the newest result already applied. An older result that arrives later is
+   dropped, so it can neither clear a newer failure nor restore older data. The
+   newest started request need not be the one that settles last. `outcome` is
+   the status of the last applied result; `idle()` is true when nothing is in
+   flight. */
+function loadSequencer() {
+  var next = 0, applied = 0, inflight = 0;
+  var seq = {
+    outcome: null,
+    begin: function () { inflight++; next++; return next; },
+    settle: function (id, outcome) {
+      inflight--;
+      if (id <= applied) return false;
+      applied = id; seq.outcome = outcome; return true;
+    },
+    idle: function () { return inflight === 0; }
+  };
+  return seq;
+}
+
 /* Minimal markdown -> preact vnodes for AI-written KB reports (headings,
    bold/italic, unordered/ordered lists, paragraphs). Deliberately not a
    full CommonMark implementation — the model is instructed to use only
@@ -1067,20 +1089,34 @@ function App() {
   var s10 = useState(null), settings = s10[0], setSettings = s10[1];
   var s11 = useState(false), errored = s11[0], setErrored = s11[1];
   var s12 = useState(null), loadErr = s12[0], setLoadErr = s12[1];
+  // retrying is true only while a user click on Retry/refresh is in flight, so
+  // background polls never relabel the banner as Retrying.
+  var s13 = useState(false), retrying = s13[0], setRetrying = s13[1];
+  var s14 = useState(function () { return loadSequencer(); }), seqRef = s14[0];
 
-  var load = function (force) {
+  var load = function (force, manual) {
+    var seq = seqRef, id = seq.begin(), done = false;
+    if (manual) setRetrying(true);
     setStatus(function (s) { return s === 'loading' ? s : 'busy'; });
-    var fail = function (reason) { setErrored(true); setLoadErr(reason); setStatus('error'); };
+    var settle = function (ok, reason, body) {
+      if (done) return;
+      done = true;
+      if (seq.settle(id, ok ? 'ok' : 'error')) {
+        if (ok) { setPayload(body); setErrored(false); setLoadErr(null); }
+        else { setErrored(true); setLoadErr(reason); }
+      }
+      if (seq.idle()) { setStatus(seq.outcome); setRetrying(false); }
+    };
     fetch(ENDPOINT + '?action=' + (force ? 'refresh' : 'data'), { cache: 'no-store' })
       .then(function (r) {
         return r.text().then(function (text) {
           var body;
           try { body = JSON.parse(text); } catch (e) { body = undefined; }
-          if (r.ok && body && body.ok) { setPayload(body); setErrored(false); setLoadErr(null); setStatus('ok'); }
-          else fail(loadFailureText(r.status, body, null));
+          if (r.ok && body && body.ok) settle(true, null, body);
+          else settle(false, loadFailureText(r.status, body, null));
         });
       })
-      .catch(function (e) { fail(loadFailureText(0, undefined, e)); });
+      .catch(function (e) { settle(false, loadFailureText(0, undefined, e)); });
   };
 
   var loadFindings = function () {
@@ -1286,7 +1322,7 @@ function App() {
             })),
           h('div', { class: 'v-iconbar' },
             h('button', { class: 'v-ibtn' + (status === 'busy' ? ' disabled' : ''), title: status === 'busy' ? 'Refreshing…' : 'Refresh now', 'aria-label': status === 'busy' ? 'Refreshing…' : 'Refresh now',
-              disabled: status === 'busy', onClick: function () { if (status !== 'busy') load(true); } },
+              disabled: status === 'busy', onClick: function () { if (status !== 'busy') load(true, true); } },
               h('i', { class: 'fa ' + (status === 'busy' ? 'fa-spinner fa-spin' : 'fa-refresh'), 'aria-hidden': 'true' })),
             h(AiBell, { findings: findings, open: findingsOpen, onClick: function () { setFindingsOpen(!findingsOpen); } }),
             h('button', { class: 'v-ibtn' + (drawerOpen ? ' on' : ''), title: 'Critical system logs', 'aria-label': 'Critical system logs',
@@ -1307,10 +1343,11 @@ function App() {
             'Last sample at ' + ts(d.time) + ' (' + ageLabel(d.time) + ') — collector is not keeping up.',
             h('button', { type: 'button', class: 'v-stale-link', onClick: function () { selectTab('settings'); } }, 'Check collector')) : null,
           d && loadErr ? h('div', { class: 'v-stale-banner', role: 'status' },
-            'Refresh failed — showing the sample from ' + ts(d.time) + '. ' + loadErr,
-            h('button', { type: 'button', class: 'v-stale-link', disabled: status === 'busy',
-              onClick: function () { if (status !== 'busy') load(true); } },
-              status === 'busy' ? 'Retrying…' : 'Retry')) : null),
+            'Refresh failed — showing the sample from ' + ts(d.time) + '. ',
+            h('span', { class: 'v-banner-msg', tabindex: '0' }, loadErr),
+            h('button', { type: 'button', class: 'v-stale-link', 'aria-disabled': status === 'busy' ? 'true' : 'false',
+              onClick: function () { if (status !== 'busy') load(true, true); } },
+              retrying ? 'Retrying…' : 'Retry')) : null),
 
 
     h('div', { class: 'v-body', id: 'v-tabpanel', role: 'tabpanel', 'aria-labelledby': 'v-tab-' + tab,

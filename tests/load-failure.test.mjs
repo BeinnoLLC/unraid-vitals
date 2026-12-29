@@ -77,10 +77,22 @@ test('the empty-state panel shows the failure reason next to the title', () => {
 });
 
 test('a failed refresh with data on screen shows a Refresh failed banner with Retry', () => {
-  assert.match(src, /d && loadErr \? h\('div', \{ class: 'v-stale-banner', role: 'status' \},\s*'Refresh failed \u2014 showing the sample from ' \+ ts\(d\.time\) \+ '\. ' \+ loadErr,/,
-    'banner must read: Refresh failed — showing the sample from HH:MM. <reason>');
-  assert.match(src, /status === 'busy' \? 'Retrying\u2026' : 'Retry'\)\) : null\),/,
-    'banner must carry a Retry control that shows Retrying… while busy');
+  assert.match(src, /d && loadErr \? h\('div', \{ class: 'v-stale-banner', role: 'status' \},\s*'Refresh failed \u2014 showing the sample from ' \+ ts\(d\.time\) \+ '\. ',\s*h\('span', \{ class: 'v-banner-msg', tabindex: '0' \}, loadErr\),/,
+    'banner must read: Refresh failed — showing the sample from HH:MM. then the reason in a scrollable span');
+  assert.match(src, /retrying \? 'Retrying\u2026' : 'Retry'\)\) : null\),/,
+    'banner must carry a Retry control labelled Retrying… only for a user click');
+});
+
+test('the banner Retry uses aria-disabled, not disabled, so keyboard focus stays', () => {
+  const m = src.match(/h\('button', \{ type: 'button', class: 'v-stale-link', 'aria-disabled'[\s\S]*?'Retry'\)\) : null\),/);
+  assert.ok(m, 'banner Retry button must carry aria-disabled');
+  assert.doesNotMatch(m[0], /\bdisabled: /, 'banner Retry must not use the disabled attribute');
+});
+
+test('background polls never label the banner Retrying: only a click sets the flag', () => {
+  assert.match(src, /load\(true, true\)/, 'the banner and refresh clicks must pass manual=true');
+  assert.match(src, /if \(manual\) setRetrying\(true\);/);
+  assert.match(src, /load\(false\);/, 'polls keep calling load(false) with no manual flag');
 });
 
 test('the failure banner does not replace the age-based stale banner', () => {
@@ -89,8 +101,8 @@ test('the failure banner does not replace the age-based stale banner', () => {
 });
 
 test('a successful load clears the failure reason without a reload', () => {
-  const m = src.match(/if \(r\.ok && body && body\.ok\) \{ setPayload\(body\); setErrored\(false\); setLoadErr\(null\); setStatus\('ok'\); \}/);
-  assert.ok(m, 'the success branch must clear errored and loadErr');
+  assert.match(src, /if \(seq\.settle\(id, ok \? 'ok' : 'error'\)\) \{\s*if \(ok\) \{ setPayload\(body\); setErrored\(false\); setLoadErr\(null\); \}/,
+    'an applied success must clear errored and loadErr');
 });
 
 test('failure text is never written as HTML', () => {
