@@ -72,6 +72,17 @@ function ageLabel(t) {
   if (s < 5400) return Math.round(s / 60) + 'm ago';
   return Math.round(s / 3600) + 'h ago';
 }
+/** UNRAIDPLUG-166: one plain-text reason for a failed data load (text only, never HTML).
+ *  status: HTTP status, 0 when no response arrived; body: parsed JSON, undefined when
+ *  the body was not JSON; err: the thrown error when the request itself failed. */
+function loadFailureText(status, body, err) {
+  if (err) return 'Network error: ' + (err.message || 'request failed') + ' (no HTTP status).';
+  var where = status ? 'HTTP ' + status : 'No HTTP status';
+  if (body === undefined) return where + ': the response was not valid JSON.';
+  var msg = body && typeof body.error === 'string' ? body.error : '';
+  if (msg.length > 300) msg = msg.slice(0, 300) + '…';
+  return where + (msg ? ': ' + msg : ': request failed') + '.';
+}
 
 /* Minimal markdown -> preact vnodes for AI-written KB reports (headings,
    bold/italic, unordered/ordered lists, paragraphs). Deliberately not a
@@ -1055,13 +1066,21 @@ function App() {
   var s9 = useState([]), chartEvents = s9[0], setChartEvents = s9[1];
   var s10 = useState(null), settings = s10[0], setSettings = s10[1];
   var s11 = useState(false), errored = s11[0], setErrored = s11[1];
+  var s12 = useState(null), loadErr = s12[0], setLoadErr = s12[1];
 
   var load = function (force) {
     setStatus(function (s) { return s === 'loading' ? s : 'busy'; });
+    var fail = function (reason) { setErrored(true); setLoadErr(reason); setStatus('error'); };
     fetch(ENDPOINT + '?action=' + (force ? 'refresh' : 'data'), { cache: 'no-store' })
-      .then(function (r) { return r.json(); })
-      .then(function (j) { if (j && j.ok) { setPayload(j); setErrored(false); setStatus('ok'); } else { setErrored(true); setStatus('error'); } })
-      .catch(function () { setErrored(true); setStatus('error'); });
+      .then(function (r) {
+        return r.text().then(function (text) {
+          var body;
+          try { body = JSON.parse(text); } catch (e) { body = undefined; }
+          if (r.ok && body && body.ok) { setPayload(body); setErrored(false); setLoadErr(null); setStatus('ok'); }
+          else fail(loadFailureText(r.status, body, null));
+        });
+      })
+      .catch(function (e) { fail(loadFailureText(0, undefined, e)); });
   };
 
   var loadFindings = function () {
@@ -1281,7 +1300,12 @@ function App() {
           }))),
           d && stale ? h('div', { class: 'v-stale-banner', role: 'status' },
             'Last sample at ' + ts(d.time) + ' (' + ageLabel(d.time) + ') — collector is not keeping up.',
-            h('button', { type: 'button', class: 'v-stale-link', onClick: function () { selectTab('settings'); } }, 'Check collector')) : null),
+            h('button', { type: 'button', class: 'v-stale-link', onClick: function () { selectTab('settings'); } }, 'Check collector')) : null,
+          d && loadErr ? h('div', { class: 'v-stale-banner', role: 'status' },
+            'Refresh failed — showing the sample from ' + ts(d.time) + '. ' + loadErr,
+            h('button', { type: 'button', class: 'v-stale-link', disabled: status === 'busy',
+              onClick: function () { if (status !== 'busy') load(true); } },
+              status === 'busy' ? 'Retrying…' : 'Retry')) : null),
 
 
     h('div', { class: 'v-body', id: 'v-tabpanel', role: 'tabpanel', 'aria-labelledby': 'v-tab-' + tab,
@@ -1290,6 +1314,7 @@ function App() {
         ? h('div', { class: 'v-panel' }, h('div', { class: 'v-error', role: 'alert' },
             h('i', { class: 'fa fa-warning', 'aria-hidden': 'true' }),
             h('span', null, 'Collection error — no data yet.'),
+            h('span', null, loadErr || 'Request failed.'),
             h('button', { class: 'v-btn', 'aria-disabled': status === 'busy' ? 'true' : 'false',
               onClick: function () { if (status !== 'busy') load(true); } },
               status === 'busy' ? 'Retrying…' : 'Retry')))
