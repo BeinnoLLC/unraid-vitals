@@ -72,6 +72,46 @@ function ageLabel(t) {
   if (s < 5400) return Math.round(s / 60) + 'm ago';
   return Math.round(s / 3600) + 'h ago';
 }
+/** UNRAIDPLUG-166: one plain-text reason for a failed data load (text only, never HTML).
+ *  status: HTTP status, 0 when no response arrived; body: parsed JSON, undefined when
+ *  the body was not JSON; err: the thrown error when the request itself failed. */
+function loadFailureText(status, body, err) {
+  if (err) return 'Network error: ' + (err.message || 'request failed') + ' (no HTTP status).';
+  var where = status ? 'HTTP ' + status : 'No HTTP status';
+  if (body === undefined) return where + ': the response was not valid JSON.';
+  var msg = body && typeof body.error === 'string' ? body.error : '';
+  if (msg.length > 300) msg = msg.slice(0, 300) + '…';
+  return where + (msg ? ': ' + msg : ': request failed') + '.';
+}
+
+/* UNRAIDPLUG-166: longest a data load may take before it fails as a normal
+   error. The forced refresh (?action=refresh) runs v_collect(): a chain of
+   sequential shell calls capped at 5-30 s each, plus per-VM and per-image loops
+   with no fixed cap (collect.php v_vm_storage, v_vms). 180 s leaves headroom
+   above that; it is a judgement, not a measured maximum. */
+var REQUEST_TIMEOUT_MS = 180000;
+
+/* UNRAIDPLUG-166 review: data loads can finish out of order. Each request takes
+   a number when it starts; a result is applied only if its number is newer than
+   the newest result already applied. An older result that arrives later is
+   dropped, so it can neither clear a newer failure nor restore older data. The
+   newest started request need not be the one that settles last. `outcome` is
+   the status of the last applied result; `idle()` is true when nothing is in
+   flight. */
+function loadSequencer() {
+  var next = 0, applied = 0, inflight = 0;
+  var seq = {
+    outcome: null,
+    begin: function () { inflight++; next++; return next; },
+    settle: function (id, outcome) {
+      inflight--;
+      if (id <= applied) return false;
+      applied = id; seq.outcome = outcome; return true;
+    },
+    idle: function () { return inflight === 0; }
+  };
+  return seq;
+}
 
 /* Minimal markdown -> preact vnodes for AI-written KB reports (headings,
    bold/italic, unordered/ordered lists, paragraphs). Deliberately not a
@@ -1068,13 +1108,51 @@ function App() {
   var s9 = useState([]), chartEvents = s9[0], setChartEvents = s9[1];
   var s10 = useState(null), settings = s10[0], setSettings = s10[1];
   var s11 = useState(false), errored = s11[0], setErrored = s11[1];
+  var s12 = useState(null), loadErr = s12[0], setLoadErr = s12[1];
+  // retrying is true only while a user click on Retry/refresh is in flight, so
+  // background polls never relabel the banner as Retrying.
+  var s13 = useState(false), retrying = s13[0], setRetrying = s13[1];
+  var s14 = useState(function () { return loadSequencer(); }), seqRef = s14[0];
 
-  var load = function (force) {
+  var load = function (force, manual) {
+    var seq = seqRef;
+    // A background poll never overlaps a request still in flight, so a slow
+    // response cannot pile up polls behind it. A click always goes through.
+    if (!manual && !seq.idle()) return;
+    var id = seq.begin(), done = false, ctl = null, timer = null;
+    if (typeof AbortController === 'function') ctl = new AbortController();
+    if (manual) setRetrying(true);
     setStatus(function (s) { return s === 'loading' ? s : 'busy'; });
-    fetch(ENDPOINT + '?action=' + (force ? 'refresh' : 'data'), { cache: 'no-store' })
-      .then(function (r) { return r.json(); })
-      .then(function (j) { if (j && j.ok) { setPayload(j); setErrored(false); setStatus('ok'); } else { setErrored(true); setStatus('error'); } })
-      .catch(function () { setErrored(true); setStatus('error'); });
+    var settle = function (ok, reason, body) {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (seq.settle(id, ok ? 'ok' : 'error')) {
+        if (ok) { setPayload(body); setErrored(false); setLoadErr(null); }
+        else { setErrored(true); setLoadErr(reason); }
+      }
+      // Retrying clears when the clicked request itself finishes, not when the
+      // whole queue drains, so a slow poll can never leave it stuck on.
+      if (manual) setRetrying(false);
+      if (seq.idle()) setStatus(seq.outcome);
+    };
+    // A hung request must end as a normal error, or polling and status stay stuck.
+    timer = setTimeout(function () {
+      settle(false, loadFailureText(0, undefined, { message: 'no response after ' + (REQUEST_TIMEOUT_MS / 1000) + ' s' }));
+      if (ctl) ctl.abort();
+    }, REQUEST_TIMEOUT_MS);
+    var opts = { cache: 'no-store' };
+    if (ctl) opts.signal = ctl.signal;
+    fetch(ENDPOINT + '?action=' + (force ? 'refresh' : 'data'), opts)
+      .then(function (r) {
+        return r.text().then(function (text) {
+          var body;
+          try { body = JSON.parse(text); } catch (e) { body = undefined; }
+          if (r.ok && body && body.ok) settle(true, null, body);
+          else settle(false, loadFailureText(r.status, body, null));
+        });
+      })
+      .catch(function (e) { settle(false, loadFailureText(0, undefined, e)); });
   };
 
   var loadFindings = function () {
@@ -1280,7 +1358,7 @@ function App() {
             })),
           h('div', { class: 'v-iconbar' },
             h('button', { class: 'v-ibtn' + (status === 'busy' ? ' disabled' : ''), title: status === 'busy' ? 'Refreshing…' : 'Refresh now', 'aria-label': status === 'busy' ? 'Refreshing…' : 'Refresh now',
-              disabled: status === 'busy', onClick: function () { if (status !== 'busy') load(true); } },
+              disabled: status === 'busy', onClick: function () { if (status !== 'busy') load(true, true); } },
               h('i', { class: 'fa ' + (status === 'busy' ? 'fa-spinner fa-spin' : 'fa-refresh'), 'aria-hidden': 'true' })),
             h(AiBell, { findings: findings, open: findingsOpen, onClick: function () { setFindingsOpen(!findingsOpen); } }),
             h('button', { class: 'v-ibtn' + (drawerOpen ? ' on' : ''), title: 'Critical system logs', 'aria-label': 'Critical system logs',
@@ -1299,18 +1377,25 @@ function App() {
           }))),
           d && stale ? h('div', { class: 'v-stale-banner', role: 'status' },
             'Last sample at ' + ts(d.time) + ' (' + ageLabel(d.time) + ') — collector is not keeping up.',
-            h('button', { type: 'button', class: 'v-stale-link', onClick: function () { selectTab('settings'); } }, 'Check collector')) : null),
+            h('button', { type: 'button', class: 'v-stale-link', onClick: function () { selectTab('settings'); } }, 'Check collector')) : null,
+          d && loadErr ? h('div', { class: 'v-stale-banner', role: 'status' },
+            'Refresh failed — showing the sample from ' + ts(d.time) + '. ',
+            h('span', { class: 'v-banner-msg', tabindex: '0' }, loadErr),
+            h('button', { type: 'button', class: 'v-stale-link', 'aria-disabled': status === 'busy' ? 'true' : 'false',
+              onClick: function () { if (status !== 'busy') load(true, true); } },
+              retrying ? 'Retrying…' : 'Retry')) : null),
 
 
     h('div', { class: 'v-body', id: 'v-tabpanel', role: 'tabpanel', 'aria-labelledby': 'v-tab-' + tab,
         'aria-busy': (status === 'loading' || status === 'busy') ? 'true' : 'false' },
       !d ? (errored
-        ? h('div', { class: 'v-panel' }, h('div', { class: 'v-error', role: 'alert' },
+        ? h('div', { class: 'v-panel v-load-error' }, h('div', { class: 'v-error', role: 'alert' },
             h('i', { class: 'fa fa-warning', 'aria-hidden': 'true' }),
             h('span', null, 'Collection error — no data yet.'),
+            h('span', { class: 'v-load-msg' }, loadErr || 'Request failed.'),
             h('button', { class: 'v-btn', 'aria-disabled': status === 'busy' ? 'true' : 'false',
-              onClick: function () { if (status !== 'busy') load(true); } },
-              status === 'busy' ? 'Retrying…' : 'Retry')))
+              onClick: function () { if (status !== 'busy') load(true, true); } },
+              retrying ? 'Retrying…' : 'Retry')))
         : h(SkeletonDashboard))
         : tab === 'dash'   ? h(DashTab,   props)
         : tab === 'array'  ? h(ArrayTab,  props)
