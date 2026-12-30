@@ -236,7 +236,8 @@ Follows the family basics in the `beinno-design-system` skill (not copied here).
 | `--v-card` | `rgba(127,127,127,.045)` | resting surface of panels, cards, inputs, buttons |
 | `--v-card-hover` | `rgba(127,127,127,.085)` | hover surface |
 | `--v-surface` | `var(--background-color, #1d1b1b)` | opaque overlay surface: modal, drawers, chart popover, toasts. Follows the active Unraid theme background; `#1d1b1b` is the fallback when the host lacks the var (UV1/UV2). |
-| `--v-muted` | `currentColor` | "secondary" text. It is NOT a grey: it resolves to the inherited theme text colour, and muting comes from `opacity` (`.muted` .55, `.v-sub` .62, `th` .58, `.v-foot` .45). |
+| `--v-muted` | `currentColor` | "secondary" text. It is NOT a grey: it resolves to the inherited theme text colour, and muting comes from `opacity`. |
+| `--v-muted-opacity` | `.72` | the single opacity for all muted text: `.muted`, `.v-sub`, `.v-tab` (resting), `th`, `.v-foot`, `.v-card-label` (UV11, UNRAIDPLUG-212). Passes 4.5:1 on black and white; fails on azure and gray (see Accessibility). |
 | `--v-dim` | `#666` | faint "no reading" chip text in JS-rendered tables (UV6, the former raw `#666`) |
 | `--v-muted-fg` | `#9ca3af` | muted tone text: stat-tile `muted` tone, idle fan icon (UV6, the former raw `#9ca3af`) |
 | `--v-muted-stroke` | `#8b8f9a` | muted chart stroke: gradient-fill fallback, missing-sensor dot (UV6, the former raw `#8b8f9a`) |
@@ -248,7 +249,7 @@ Pattern for tinted status surfaces (pills, warn notes, delta chips, tag badges):
 `background: color-mix(in srgb, <status> 15%, transparent); border-color: color-mix(in srgb, <status> 45%, transparent); color: <status>-fg`.
 Use that recipe. Do not invent a new alpha.
 
-Text helpers: `.ok` → `--v-ok-fg`, `.warn` → `--v-warn-fg`, `.crit` → `--v-bad-fg`, `.muted` → opacity .55.
+Text helpers: `.ok` → `--v-ok-fg`, `.warn` → `--v-warn-fg`, `.crit` → `--v-bad-fg`, `.muted` → opacity `--v-muted-opacity` (.72).
 
 ### Chart palette (`js/vitals.js:116-132`)
 
@@ -431,7 +432,7 @@ Sensor-type tiles are separate families: `.v-sensor` (hwmon, 3px status left bor
 - Don't: add a sixth tile family.
 
 ### Tables (`Table()` :743, css :782-796)
-Hairline rows, `th` uppercase `--v-fs-xs` at opacity .58, `tbody tr:hover` = 6% accent tint, and
+Hairline rows, `th` uppercase `--v-fs-xs` at `--v-muted-opacity` (.72), `tbody tr:hover` = 6% accent tint, and
 `td.num`/`th.num` right-aligned tabular. Always wrap in `Table()` (`.v-scroll`) so small screens
 pan sideways. Names `.v-name` 600. Code/paths `.v-mono`.
 
@@ -569,26 +570,26 @@ Contrast, computed with WCAG 2.x relative luminance against each theme's `--back
 | `#f59e0b` raw warn text (sensors, therm) | white | 1.92 | 4.5 | fail |
 | `#f59e0b` raw warn text (sensors, therm) | azure | 1.75 | 4.5 | fail |
 | `#f59e0b` raw warn text (sensors, therm) | gray | 7.98 | 4.5 | pass |
-| `.muted` opacity .55 | black | 5.45 | 4.5 | pass |
-| `.muted` opacity .55 | white | 3.72 | 4.5 | fail |
-| `.muted` opacity .55 | azure | 2.03 | 4.5 | fail |
-| `.muted` opacity .55 | gray | 1.88 | 4.5 | fail |
-| `.v-foot` opacity .45 | black | 4.12 | 4.5 | fail |
-| `.v-foot` opacity .45 | white | 2.81 | 4.5 | fail |
-| `.v-foot` opacity .45 | azure | 1.76 | 4.5 | fail |
-| `.v-foot` opacity .45 | gray | 1.64 | 4.5 | fail |
-| `.v-sub` / `.v-tab` opacity .62 | black | 6.57 | 4.5 | pass |
-| `.v-sub` / `.v-tab` opacity .62 | white | 4.61 | 4.5 | pass |
-| `.v-sub` / `.v-tab` opacity .62 | azure | 2.26 | 4.5 | fail |
-| `.v-sub` / `.v-tab` opacity .62 | gray | 2.04 | 4.5 | fail |
-| `th` opacity .58 | black | 5.96 | 4.5 | pass |
-| `th` opacity .58 | white | 4.10 | 4.5 | fail |
-| `th` opacity .58 | azure | 2.13 | 4.5 | fail |
-| `th` opacity .58 | gray | 1.95 | 4.5 | fail |
-| `.v-card-label` opacity .6 | black | 6.26 | 4.5 | pass |
-| `.v-card-label` opacity .6 | white | 4.35 | 4.5 | fail |
-| `.v-card-label` opacity .6 | azure | 2.19 | 4.5 | fail |
-| `.v-card-label` opacity .6 | gray | 2.00 | 4.5 | fail |
+| `.muted` opacity .72 (`--v-muted-opacity`) | black | 8.45 | 4.5 | pass |
+| `.muted` opacity .72 (`--v-muted-opacity`) | white | 6.40 | 4.5 | pass |
+| `.muted` opacity .72 (`--v-muted-opacity`) | azure | 2.64 | 4.5 | fail |
+| `.muted` opacity .72 (`--v-muted-opacity`) | gray | 2.33 | 4.5 | fail |
+| `.v-foot` opacity .72 (`--v-muted-opacity`) | black | 8.45 | 4.5 | pass |
+| `.v-foot` opacity .72 (`--v-muted-opacity`) | white | 6.40 | 4.5 | pass |
+| `.v-foot` opacity .72 (`--v-muted-opacity`) | azure | 2.64 | 4.5 | fail |
+| `.v-foot` opacity .72 (`--v-muted-opacity`) | gray | 2.33 | 4.5 | fail |
+| `.v-sub` / `.v-tab` (resting) opacity .72 (`--v-muted-opacity`) | black | 8.45 | 4.5 | pass |
+| `.v-sub` / `.v-tab` (resting) opacity .72 (`--v-muted-opacity`) | white | 6.40 | 4.5 | pass |
+| `.v-sub` / `.v-tab` (resting) opacity .72 (`--v-muted-opacity`) | azure | 2.64 | 4.5 | fail |
+| `.v-sub` / `.v-tab` (resting) opacity .72 (`--v-muted-opacity`) | gray | 2.33 | 4.5 | fail |
+| `th` opacity .72 (`--v-muted-opacity`) | black | 8.45 | 4.5 | pass |
+| `th` opacity .72 (`--v-muted-opacity`) | white | 6.40 | 4.5 | pass |
+| `th` opacity .72 (`--v-muted-opacity`) | azure | 2.64 | 4.5 | fail |
+| `th` opacity .72 (`--v-muted-opacity`) | gray | 2.33 | 4.5 | fail |
+| `.v-card-label` opacity .72 (`--v-muted-opacity`) | black | 8.45 | 4.5 | pass |
+| `.v-card-label` opacity .72 (`--v-muted-opacity`) | white | 6.40 | 4.5 | pass |
+| `.v-card-label` opacity .72 (`--v-muted-opacity`) | azure | 2.64 | 4.5 | fail |
+| `.v-card-label` opacity .72 (`--v-muted-opacity`) | gray | 2.33 | 4.5 | fail |
 | `--v-border` vs bg (UI part) | black | 1.25 | 3.0 | fail |
 | `--v-border` vs bg (UI part) | white | 1.21 | 3.0 | fail |
 | `--v-border` vs bg (UI part) | azure | 1.20 | 3.0 | fail |
@@ -608,7 +609,7 @@ Contrast, computed with WCAG 2.x relative luminance against each theme's `--back
 | #1a1a1a on #f59e0b (warning badge, high chip on) | any (filled surface) | 8.10 | 4.5 | pass |
 | #1a1a1a on `--v-ok-fg` #4ade80 (low chip on) | any (filled surface) | 9.99 | 4.5 | pass |
 
-Themes are Unraid webGui themes (`black`, `white`, `azure`, `gray`); the plugin has no light/dark pair of its own. The second block of rows is theme-independent: those pairs are filled surfaces, so they hold on every theme. Failures are real and tracked, not smoothed over: inherited body text on azure/gray is Unraid's own host issue; `--v-ok-fg`, `--v-warn-fg`, `--v-bad-fg`, `--v-accent-fg`, `--v-bad` text and the raw `#f59e0b` warn text fail on the two light themes (base token values; the five status/accent tokens below are mitigated by UV3 at css:207-217 — see Theme inheritance, verify on device; --v-warn #f59e0b warning text is not overridden and still fails on white/azure); `.muted` (.55), `.v-foot` (.45) and `.v-sub`/`.v-tab` (.62) opacity text fail on the light themes (`.v-foot` on all four); `--v-border` is a UI part below 3:1 on every theme; the tile `#666`/`#888` labels each fail on one side. White on `--v-accent` is 4.47:1, 0.03 under AA; white on `--v-bad` 3.76:1 at 10.5px bold; white on `#4f9cf9` 2.82:1; white on `--v-bad-fg` 2.77:1.
+Themes are Unraid webGui themes (`black`, `white`, `azure`, `gray`); the plugin has no light/dark pair of its own. The second block of rows is theme-independent: those pairs are filled surfaces, so they hold on every theme. Failures are real and tracked, not smoothed over: inherited body text on azure/gray is Unraid's own host issue; `--v-ok-fg`, `--v-warn-fg`, `--v-bad-fg`, `--v-accent-fg`, `--v-bad` text and the raw `#f59e0b` warn text fail on the two light themes (base token values; the five status/accent tokens below are mitigated by UV3 at css:207-217 — see Theme inheritance, verify on device; --v-warn #f59e0b warning text is not overridden and still fails on white/azure); muted text at `--v-muted-opacity` (.72: `.muted`, `.v-foot`, `.v-sub`, `.v-tab`, `th`, `.v-card-label`) passes on black (8.45) and white (6.40) and fails on azure (2.64) and gray (2.33), where Unraid's own `#606e7f` text is already below 4.5 at full opacity (UV11, host limit). The active `.v-tab.on` is full opacity, and `.v-chart-menu-row.muted` uses a literal .6 that overrides the token; `--v-border` is a UI part below 3:1 on every theme; the tile `#666`/`#888` labels each fail on one side. White on `--v-accent` is 4.47:1, 0.03 under AA; white on `--v-bad` 3.76:1 at 10.5px bold; white on `#4f9cf9` 2.82:1; white on `--v-bad-fg` 2.77:1.
 
 **Lint-gate:** `npx -y @google/design.md lint DESIGN.md` on this commit reports 0 errors, 24 warnings and 1 info. Which of those warnings are real failures versus linter artifacts is broken down under Known mismatches below.
 
