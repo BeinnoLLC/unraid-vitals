@@ -331,8 +331,9 @@ token values; re-check the light-theme overrides on a live webGui before claimin
   absorbed the old 860/900 one-offs (UV18).
 - Tables never widen the page. Below 1024px, `.v-scroll` scrolls sideways (`min-width` 520px,
   or 460px on phone). `.v-scroll` caps height at 340px (300px on phone); `.v-scroll-off` opts out.
-- Tabs: wrap on desktop. Below 1024px they become one horizontally scrolling row with scroll-snap.
-  On phones they go icon-only (`.v-tab span { display:none }`).
+- Tabs: wrap on desktop. Below 1024px they become one horizontally scrolling row with edge fades
+  (no scroll-snap). Labels stay visible on phones. The active tab is kept in view on load, selection,
+  and resize/rotation by moving only the strip's `scrollLeft` (`revealTab()`), never the page.
 - `@media (hover: none)`: no hover lift, and a min-height of 36px on tabs, buttons and chips.
 - RTL: **not supported. LTR is the stance.** All strings are hard-coded English (no `_()`
   translation). CSS uses physical properties (41 `left/right/margin-left/border-left/text-align`
@@ -392,8 +393,8 @@ strip as the bar's bottom edge (active tab = `inset 0 -2px 0 var(--v-accent)`).
 
 ### Tabs (`TABS` :989, `.v-tab` :855-870)
 `<button class="v-tab [on]">` with `fa` icon + `<span>` label. Focus: `outline 2px var(--v-accent)`,
-offset -2px. Phone: icon-only. Mini tabs (`.v-tabs-mini`, :322) are `.v-btn.xs` buttons with `.active`.
-- Do: keep the label in the DOM (it is hidden visually on phone). Add `aria-label`, `role="tab"`,
+offset -2px. Phone: icon and label both shown; the rail scrolls. Mini tabs (`.v-tabs-mini`, :322) are `.v-btn.xs` buttons with `.active`.
+- Do: keep the label visible on phone too. Add `aria-label`, `role="tab"`,
   and `aria-selected` when you touch this (UV10).
 - Don't: create another tab style. Use `.v-tabs` for top-level tabs and `.v-tabs-mini` for in-panel tabs.
 

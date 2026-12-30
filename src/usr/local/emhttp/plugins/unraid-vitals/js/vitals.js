@@ -1037,6 +1037,18 @@ function tabFromHash(hash) {
   return 'dash';
 }
 
+/* UNRAIDPLUG-161: keep the active tab visible inside the narrow tab rail.
+   Only the strip's scrollLeft moves. Never scrollIntoView(): that also scrolls
+   the page and every other ancestor. TAB_FADE_PX is the width of the edge
+   fade (css .v-tabs-wrap::before/::after), so a tab is never half under it. */
+var TAB_FADE_PX = 34;
+function revealTab(strip, el) {
+  if (!strip || !el) return;
+  var s = strip.getBoundingClientRect(), t = el.getBoundingClientRect();
+  if (t.left < s.left + TAB_FADE_PX) strip.scrollLeft += t.left - (s.left + TAB_FADE_PX);
+  else if (t.right > s.right - TAB_FADE_PX) strip.scrollLeft += t.right - (s.right - TAB_FADE_PX);
+}
+
 function App() {
   var s1 = useState(null), payload = s1[0], setPayload = s1[1];
   // P22-02: restore the last chosen time range before the first render so the
@@ -1089,7 +1101,7 @@ function App() {
     }
   }, [tab]);
   useEffect(function () {
-    var onHash = function () { setTab(tabFromHash(window.location.hash)); };
+    var onHash = function () { selectTab(tabFromHash(window.location.hash)); };
     window.addEventListener('hashchange', onHash);
     return function () { window.removeEventListener('hashchange', onHash); };
   }, []);
@@ -1190,12 +1202,20 @@ function App() {
     else if (e.key === 'End') next = TABS.length - 1;
     if (next === null) return;
     e.preventDefault();
-    setTab(TABS[next].id);
+    selectTab(TABS[next].id);
     var el = document.getElementById('v-tab-' + TABS[next].id);
-    if (el && el.focus) el.focus();
+    if (el && el.focus) el.focus({ preventScroll: true });
   };
 
   var tabsWrapRef = useRef(null);
+  // UNRAIDPLUG-161: reveal the target tab BEFORE the state change renders. A
+  // strip scroll that lands after the tab body swaps made scroll anchoring
+  // shift the page by 4-7px; revealing first leaves the page still.
+  var selectTab = function (id) {
+    revealTab(tabsWrapRef.current && tabsWrapRef.current.querySelector('.v-tabs'),
+      document.getElementById('v-tab-' + id));
+    setTab(id);
+  };
   // P161 edge fades: only meaningful when the strip actually overflows and at
   // the right scroll edge, so measure and drive them from real state instead
   // of painting them unconditionally.
@@ -1217,7 +1237,12 @@ function App() {
     };
     var schedule = function () { if (raf == null) raf = requestAnimationFrame(measure); };
     var onScroll = function () { schedule(); };
-    var onResize = function () { schedule(); };
+    // A resize or rotation changes which part of the rail is visible, so
+    // keep the active tab in view too. revealTab() moves only the strip.
+    var onResize = function () {
+      revealTab(strip, strip.querySelector('.v-tab.on'));
+      schedule();
+    };
     strip.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize);
     measure();
@@ -1226,6 +1251,13 @@ function App() {
       strip.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
     };
+  }, []);
+
+  // Initial load only: the tab comes from the URL hash, so the strip must
+  // show it. Later changes go through selectTab() above.
+  useEffect(function () {
+    var wrap = tabsWrapRef.current;
+    if (wrap) revealTab(wrap.querySelector('.v-tabs'), document.getElementById('v-tab-' + tab));
   }, []);
 
   return h('div', null,
@@ -1261,13 +1293,13 @@ function App() {
             return h('button', { key: t.id, id: 'v-tab-' + t.id, class: 'v-tab' + (tab === t.id ? ' on' : ''),
               role: 'tab', 'aria-selected': tab === t.id ? 'true' : 'false', 'aria-controls': 'v-tabpanel',
               tabindex: tab === t.id ? 0 : -1, 'aria-label': t.label,
-              onClick: function () { setTab(t.id); },
+              onClick: function () { selectTab(t.id); },
               onKeyDown: function (e) { onTabKey(e, t.id); } },
               h('i', { class: 'fa ' + t.icon, 'aria-hidden': 'true' }), h('span', null, t.label));
           }))),
           d && stale ? h('div', { class: 'v-stale-banner', role: 'status' },
-            'Last sample ', ageLabel(d.time), ' — collector is not keeping up.',
-            h('button', { type: 'button', class: 'v-stale-link', onClick: function () { setTab('settings'); } }, 'Check collector')) : null),
+            'Last sample at ' + ts(d.time) + ' (' + ageLabel(d.time) + ') — collector is not keeping up.',
+            h('button', { type: 'button', class: 'v-stale-link', onClick: function () { selectTab('settings'); } }, 'Check collector')) : null),
 
 
     h('div', { class: 'v-body', id: 'v-tabpanel', role: 'tabpanel', 'aria-labelledby': 'v-tab-' + tab,
