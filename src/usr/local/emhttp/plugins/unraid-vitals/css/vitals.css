@@ -224,7 +224,7 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
    from the keyboard. Strip the UA button chrome here — before the class
    rules below, so every class keeps full control of its own look. */
 .vitals .v-chip, .vitals .v-tag-badge,
-.vitals .v-browse-row, .vitals .v-toast {
+.vitals .v-browse-row, .vitals .v-toast-main, .vitals .v-toast-close {
   background: none;
   border: 0;
   padding: inherit;
@@ -235,7 +235,7 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
   cursor: pointer;
 }
 .vitals .v-chip:focus-visible, .vitals .v-tag-badge:focus-visible,
-.vitals .v-browse-row:focus-visible, .vitals .v-toast:focus-visible {
+.vitals .v-browse-row:focus-visible, .vitals .v-toast-main:focus-visible, .vitals .v-toast-close:focus-visible {
   outline: 2px solid var(--v-accent);
   outline-offset: 1px;
 }
@@ -1021,15 +1021,21 @@ html.Theme--white .vitals, html.Theme--azure .vitals {
 .vitals .v-plan-hint.study { border-color: color-mix(in srgb, var(--v-warn) 35%, var(--v-border)); }
 .vitals .v-plan-meta { margin-left: auto; font-size: var(--v-fs-xs); opacity: .75; white-space: nowrap; }
 
-/* Toast stack: bottom-right cards for async notifications ("research
-   started, ~3 min", "research ready — click to view"). Pure UI, no state
-   outside the bus. */
-.vitals .v-toasts { position: fixed; right: 16px; bottom: 16px; z-index: var(--v-z-toast);
-  display: flex; flex-direction: column; gap: 8px; max-width: min(360px, calc(100vw - 32px)); }
-.vitals .v-toast { display: flex; align-items: flex-start; gap: 10px; cursor: pointer;
-  background: var(--v-surface); border: 1px solid var(--v-border);
-  border-left: 3px solid var(--v-accent); border-radius: var(--v-radius); padding: 10px 13px;
+/* Snackbar stack: bottom-centre, one card per notification (action results,
+   "research started", "research ready — click to view"). Action results
+   auto-dismiss after 5s; the close button dismisses at once. Pure UI, no
+   state outside the bus. */
+.vitals .v-toasts { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: var(--v-z-toast);
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  width: min(420px, calc(100vw - 32px)); pointer-events: none; }
+.vitals .v-toast { pointer-events: auto; box-sizing: border-box; width: 100%; display: flex; align-items: flex-start; gap: 10px;
+  text-align: left; background: var(--v-surface); border: 1px solid var(--v-border);
+  border-left: 3px solid var(--v-accent); border-radius: var(--v-radius); padding: 10px 6px 10px 13px;
   box-shadow: 0 8px 24px rgba(0,0,0,.35); animation: v-toast-in .22s ease-out; }
+.vitals .v-toast-main { flex: 1 1 auto; min-width: 0; cursor: default; }
+.vitals .v-toast-action { cursor: pointer; }
+.vitals .v-toast-close { flex: none; padding: 0 6px; font-size: var(--v-fs-lg); line-height: 1.2; color: var(--v-muted); cursor: pointer; }
+.vitals .v-toast-close:hover { color: var(--v-accent); }
 .vitals .v-toast-success { border-left-color: var(--v-ok); }
 .vitals .v-toast-success > i { color: var(--v-ok); }
 .vitals .v-toast-warn { border-left-color: var(--v-bad); }
