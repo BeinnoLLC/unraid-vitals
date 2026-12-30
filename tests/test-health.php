@@ -43,19 +43,32 @@ require_once $H;
 ok('installed path => prod', v_health_env('/usr/local/emhttp/plugins/unraid-vitals') === 'prod');
 
 // Headers are only observable over HTTP (CLI headers_list() is empty): use the built-in server.
-// Retry a few ports (collisions) and poll readiness before testing.
-$base = 18000 + getmypid() % 1000;
+// Ask the OS for a free port (bind port 0, read the assigned port, release it).
+// Readiness is confirmed by a per-run nonce served only by the server we started,
+// so a foreign listener on the same port cannot satisfy the probe. Short retry
+// covers the race where another process takes the port between bind and start.
+function free_port() {
+  $s = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+  if (!$s) { return 0; }
+  $name = stream_socket_get_name($s, false);
+  fclose($s);
+  return (int)substr(strrchr($name, ':'), 1);
+}
+$nonce = bin2hex(random_bytes(8));
+file_put_contents("$T/router.php", '<?php if ($_SERVER["REQUEST_URI"] === "/__probe") { echo ' . var_export($nonce, true) . '; return true; } return false;');
 $pid = 0;
-$port = $base;
+$port = 0;
 for ($try = 0; $try < 4 && !$pid; $try++) {
-  $port = $base + $try;
-  $pid = trim(shell_exec("php -S 127.0.0.1:$port -t " . escapeshellarg(dirname($H)) . ' >/dev/null 2>&1 & echo $!'));
+  $port = free_port();
+  if (!$port) { continue; }
+  $pid = trim(shell_exec("php -S 127.0.0.1:$port -t " . escapeshellarg(dirname($H)) . ' ' . escapeshellarg("$T/router.php") . ' >/dev/null 2>&1 & echo $!'));
   if (!$pid) { continue; }
   $ready = false;
   for ($i = 0; $i < 20; $i++) {
     usleep(100000);
     $ctx0 = stream_context_create(['http' => ['ignore_errors' => true, 'timeout' => 1]]);
-    if (@file_get_contents("http://127.0.0.1:$port/health.php", false, $ctx0) !== false) { $ready = true; break; }
+    $probe = @file_get_contents("http://127.0.0.1:$port/__probe", false, $ctx0);
+    if ($probe === $nonce) { $ready = true; break; }
   }
   if (!$ready) { shell_exec("kill $pid 2>/dev/null"); $pid = 0; }
 }

@@ -871,6 +871,18 @@ function useDialog(open, onClose, rootRef) {
 
 /* --------------------------------------------------------------- actions */
 
+var ACTION_LABEL = { docker_start: 'Start', docker_stop: 'Stop', docker_restart: 'Restart',
+  vm_start: 'Start', vm_stop: 'Shut down', vm_restart: 'Reboot', vm_force_stop: 'Force off' };
+
+/** Every useAction outcome gets one snackbar: "<target>: <verb> succeeded" or
+ *  "<target>: <verb> failed" with the error as body. */
+function actionToast(op, target, ok, detail) {
+  var verb = ACTION_LABEL[op] || op;
+  ToastBus.push({ kind: ok ? 'ok' : 'error', icon: ok ? 'fa-check-circle' : 'fa-exclamation-triangle',
+    title: target + ': ' + verb + (ok ? ' succeeded' : ' failed'),
+    body: ok ? '' : (detail || 'unknown error'), ttl: 5000 });
+}
+
 /** Fire a control action (docker/VM) with a confirm step for anything that
  *  interrupts a running service, CSRF token attached, and a brief inline
  *  status while it runs. `onDone` lets the caller trigger a data refresh. */
@@ -885,12 +897,13 @@ function useAction() {
       .then(function (r) { return r.json(); })
       .then(function (j) {
         setBusy(function (b) { var n = merge(b, {}); delete n[target]; return n; });
-        if (!j || !j.ok) ToastBus.push({ kind: 'error', icon: 'fa-exclamation-triangle', title: 'Action failed', body: (j && j.error) || 'unknown error', ttl: 6000 });
+        if (j && j.ok) actionToast(op, target, true);
+        else actionToast(op, target, false, (j && j.error) || 'unknown error');
         if (opts.onDone) opts.onDone(j);
       })
       .catch(function (e) {
         setBusy(function (b) { var n = merge(b, {}); delete n[target]; return n; });
-        ToastBus.push({ kind: 'error', icon: 'fa-exclamation-triangle', title: 'Action failed', body: e.message, ttl: 6000 });
+        actionToast(op, target, false, e.message);
       });
   };
   return [busy, run];
@@ -1664,7 +1677,7 @@ function DashTab(P) {
     h('div', { class: 'v-grid' },
       h(Panel, { title: 'CPU & Memory', span2: true, hint: pts.length + ' samples' },
         h(Chart, { series: cpuSeries, max: 100, height: 165, area: true, events: P.chartEvents,
-          onEventClick: function (e) { window.alert(new Date(e.t * 1000).toLocaleString() + '\n' + e.label); },
+          onEventClick: function (e) { showEventToast(e); },
           yFmt: function (v) { return v + '%'; } })),
       h(Panel, { title: 'Network flow', hint: 'stacked RX + TX' },
         h(Chart, { series: netSeries, height: 165, stack: true, area: true, yFmt: bytes })),
@@ -1674,7 +1687,7 @@ function DashTab(P) {
           floor: tMax == null ? 0 : Math.max(0, Math.floor(tMax - 10)), height: 165,
           thresholds: [{ v: alertTemp, color: tok('v-bad-fg'), label: 'alert ' + alertTemp + '°' }],
           events: P.chartEvents,
-          onEventClick: function (e) { window.alert(new Date(e.t * 1000).toLocaleString() + '\\n' + e.label); },
+          onEventClick: function (e) { showEventToast(e); },
           yFmt: function (v) { return v + '°'; } }))),
     h('div', { class: 'v-grid' },
       h(Panel, { title: 'Container CPU', hint: ctrTop.length ? 'top ' + ctrTop.length : '' },
@@ -2969,15 +2982,17 @@ function SmartSelfTestPanel() {
 /* ------------------------------------------------------------------- kb */
 
 /* Global toast notifications. ToastBus.push({kind, icon, title, body, ttl,
- * onClick}) renders a stack of cards bottom-right; toasts vanish after ttl
- * (default 6s) unless hovered. Used by the ask-once research flow ("ready
+ * onClick}) renders a bottom-centre stack of snackbars; each vanishes after ttl
+ * (default 5s) or when its close button is pressed. Used by the ask-once research flow ("ready
  * soon" / "research ready — click to view") and any future async events. */
 var ToastBus = (function () {
   var items = [];
   var listeners = [];
+  // A pushed item with a `key` replaces any live item carrying the same key, so
+  // a repeated preview cannot stack; the replaced item's timer is a no-op later.
   function push(t) {
-    var item = Object.assign({ kind: 'info', ttl: 6000, at: Date.now() }, t);
-    items = items.concat([item]);
+    var item = Object.assign({ kind: 'info', ttl: 5000, at: Date.now() }, t);
+    items = items.filter(function (x) { return item.key === undefined || x.key !== item.key; }).concat([item]);
     emit();
     if (item.ttl > 0) setTimeout(function () { dismiss(item); }, item.ttl);
   }
@@ -2987,6 +3002,19 @@ var ToastBus = (function () {
   return { push: push, dismiss: dismiss, subscribe: subscribe };
 })();
 
+function showEventToast(e) {
+  ToastBus.push({ kind: 'info', icon: 'fa-clock-o', title: e.label || 'Event',
+    body: new Date(e.t * 1000).toLocaleString(), ttl: 0, key: 'preview:event' });
+}
+
+// Knowledge-base entry preview (was window.alert). Snackbars are short, so the
+// body is the opening of the entry; the full text stays in the KB tab. ttl 0:
+// stays until the user presses ×; a new preview replaces the previous one.
+function showDocToast(doc) {
+  ToastBus.push({ kind: 'info', icon: 'fa-book', title: doc ? (doc.title || 'Knowledge base') : 'Knowledge base',
+    body: doc ? String(doc.content || '').slice(0, 300) : 'Entry not found.', ttl: 0, key: 'preview:doc' });
+}
+
 function ToastStack() {
   var s = useState([]); var list = s[0], setList = s[1];
   useEffect(function () { return ToastBus.subscribe(setList); }, []);
@@ -2994,12 +3022,20 @@ function ToastStack() {
   // before the first toast arrives, or screen readers announce nothing.
   return h('div', { class: 'v-toasts', role: 'status', 'aria-live': 'polite' },
     list.map(function (t, i) {
-      return h('button', { key: i, type: 'button', class: 'v-toast v-toast-' + t.kind,
-                        onClick: function () { ToastBus.dismiss(t); if (t.onClick) t.onClick(); } },
+      var body = h('div', { class: 'v-toast-body' },
+        h('div', { class: 'v-toast-title' }, t.title || ''),
+        t.body ? h('div', { class: 'v-toast-msg' }, t.body) : null);
+      // Clickable toasts keep their action on a real button; the close control is always present.
+      var main = t.onClick
+        ? h('button', { type: 'button', class: 'v-toast-main v-toast-action',
+            onClick: function () { ToastBus.dismiss(t); t.onClick(); } }, body)
+        : h('div', { class: 'v-toast-main' }, body);
+      return h('div', { key: i, class: 'v-toast v-toast-' + t.kind },
         h('i', { class: 'fa ' + (t.icon || 'fa-info-circle'), 'aria-hidden': 'true' }),
-        h('div', { class: 'v-toast-body' },
-          h('div', { class: 'v-toast-title' }, t.title || ''),
-          t.body ? h('div', { class: 'v-toast-msg' }, t.body) : null));
+        main,
+        h('button', { type: 'button', class: 'v-toast-close', 'aria-label': 'Close notification', title: 'Close',
+          onClick: function () { ToastBus.dismiss(t); } },
+          h('span', { 'aria-hidden': 'true' }, '\u00d7')));
     }));
 }
 
@@ -3427,7 +3463,7 @@ function ResearchTab() {
                   return h('button', { key: i, class: 'v-btn xs', style: 'margin:0 6px 6px 0', onClick: function () {
                       fetch(ENDPOINT + '?action=kb_get&id=' + encodeURIComponent(id), { cache: 'no-store' })
                         .then(function (r) { return r.json(); })
-                        .then(function (j) { if (j && j.ok) window.alert(j.doc ? (j.doc.title + '\n\n' + (j.doc.content || '').slice(0, 1500)) : (j.error || 'not found')); });
+                        .then(function (j) { if (j && j.ok) showDocToast(j.doc); });
                   } }, label);
                 })))
             : null,

@@ -1,0 +1,11 @@
+# Default owner for everything.
+*             @hazemhagrass
+
+# Gates, plugin source, build, scripts and agent/design rules.
+/.github/     @hazemhagrass
+/src/         @hazemhagrass
+/build/       @hazemhagrass
+/scripts/     @hazemhagrass
+/DESIGN.md    @hazemhagrass
+/AGENTS.md    @hazemhagrass
+/CLAUDE.md    @hazemhagrass

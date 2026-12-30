@@ -112,12 +112,18 @@ theme backgrounds: black/gray `#1d1b1b`, white `#f2f2f2`, azure `#e8e8e8`.
   white. → keep the tile self-contained but declare `--vt-muted: var(--alt-text-color)`,
   `--vt-warn`, `--vt-crit` once at the top of its `<style>` (with theme-scoped values from UV3),
   and use them. — **Medium** — PR: tile-only.
-- **UV11 (UNRAIDPLUG-212) Muted text through opacity fails contrast** — `.muted` .55 (`css:512`): 3.72 white, 2.03
-  azure, 1.88 gray. `.v-foot` .45 (`:651`): 2.81–4.12, which fails everywhere. `th` .58 (`:591`),
-  `.v-card-label` .6 (`:483`), `.v-sub`/`.v-tab` .62 (`:75, 664`) fail on azure/gray. Azure and
-  gray also fail at full opacity, because Unraid's own `#606e7f` text gives 4.25 / 3.29. → a
-  `--v-muted-opacity: .72` token (≥4.5 on black and white), use it for all text muting, and record
-  azure/gray as a host limitation. — **Medium** — PR: token + 6 rules.
+- **UV11 (UNRAIDPLUG-212) Muted text through opacity fails contrast** — **Status: partly fixed.**
+  `--v-muted-opacity: .72` is defined at `css:114` and used by `.v-sub` (`css:267`), `.v-card-label`
+  (`:688`), `.muted` (`:717`), `th` (`:815`), `.v-foot` (`:870`), `.v-tab` (`:902`). Recomputed (black `#1d1b1b`/`#f2f2f2`, white `#f2f2f2`/`#1d1b1b`, azure
+  `#e8e8e8`/`#606e7f`, gray `#1d1b1b`/`#606e7f`; text composited at opacity, WCAG luminance):
+  black 8.45 pass, white 6.40 pass, azure 2.64 fail, gray 2.33 fail. Azure and gray also fail at
+  full opacity (Unraid's own `#606e7f` gives 4.25 / 3.29), so they stay a host limitation.
+  Remaining literal text opacities, not tokenized: `.v-chart-menu-row.muted` `.6` (overrides the
+  token on that row: 4.34 white / 2.19 azure), `.v-card-sub` `.62`, `.v-hint` and `.v-log-ts` `.65`,
+  `.v-panel h3` `.68`, `.v-sensor-th` and `.v-plan-meta` `.75`, `.v-storage-type-name` `.8`. Tokenizing
+  these is a follow-up, not part of this doc fix. Before the token, `.muted` was .55 (`css:512`),
+  `.v-foot` .45, `th` .58 and `.v-card-label` .6, which failed on white/azure/gray.
+  — **Medium** — PR: token + 6 rules (done for black/white).
 - **UV13 (UNRAIDPLUG-213) Type sizes bypass the scale** — 73 `font-size: <n>px` in `css` vs 21
   `var(--v-fs-*)` (13px×10, 11px×10, 11.5px×9, 12.5px×8, 12px×7, 10px×7, 10.5px×5, 9.5px×4, …), and
   8 inline `font-size` in `js` (`js:1452, 3119, 3164, 3678, 3696, 3722, 3743, 3748`). Px sizes also
